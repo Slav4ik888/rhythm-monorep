@@ -2,52 +2,58 @@
 
 ## Дата
 
-28.11.2026 (сессия 61)
+28.11.2026 (сессия 62)
 
 ## Контекст: что сделано в этой сессии
 
-### Этап 61 — Перенос правил оркестрации из `samvaro-shop` + починка гейтов
+### Этап 62 — Профиль компании не сохранялся (баг из прода)
 
-1. **Правила агента:** `.clinerules/orchestrator.md` (режимы «стандартный / в бэклог / консультация»,
-   Шаг 0 — сбор контекста, 5 ролей: планировщик → разработчик → тестировщик → ревьюер → финализатор,
-   гейты, финализация с `VERSION` в двух конфигах) и `.clinerules/report.md` (скелет отчёта,
-   3 требования, механический гейт, самопроверка, примеры «плохо/хорошо»).
-2. **Скрипты:** `.planning/scripts/report-gate.sh` (проверка отчёта грепами),
-   `format-changed.sh` (prettier только по изменённым файлам).
-3. **Реестры:** `.planning/plan-todo.md` (живые задачи), `.planning/SESSIONS.md` (история сессий),
-   `.planning/archive/README.md` (правила архива), `.planning/current-task-plan.md` (план сессии).
-4. **Гейты в `package.json`:** `npm run typecheck` (shared → backend → frontend, per-package `tsc`),
-   `format:check` → изменённые файлы, `format:check:all` → весь репозиторий (сейчас красный),
-   `.prettierignore`, из lint-staged убран `.md`.
-5. **`config.test.ts` переписан:** падал в любой день, кроме дня сборки, и обрывал всю цепочку
-   фронтенд-тестов; теперь 4 инварианта + сверка `VERSION` фронта и бэкенда.
-6. **`VERSION` → `2.60.0`** в двух конфигах, `ASSEMBLY_DATE` → `2026-11-28`.
+Владелец зарегистрировал компанию Самваро (`info@samvaro.ru`) и на `/company-profile` не смог
+сохранить ссылку на Google-таблицу: `400 {"general":"invalid body required field"}`.
+
+Причина — рассинхрон контракта `POST /api/company/update`: NestJS-контроллер читает
+`body.companyData` (`updateCompanyModel` берёт `companyData.id`), а фронтенд с коммита `6edf3b4`
+(«полное удаление Redux») отправлял компанию плоским объектом. У каждой стороны были свои
+зелёные тесты, поэтому расхождение не ловилось.
+
+1. **Исправление:** `shared/api/features/company/index.ts` (`updateCompany`) и
+   `shared/api/hooks/use-company-queries.ts` (`useUpdateCompanyMutation`) отправляют `{ companyData }`.
+2. **Контрактный тест:** `company.test.ts` → `describe('контракт с бэкендом (POST /company/update)')`
+   читает `body.companyData` из `packages/backend/src/controllers/company/company.controller.ts`
+   и `companyData` из `dto/index.ts` (образец — `app/config/config.test.ts`).
+3. **Документация:** `README.dev.md` → «Конверты тел запросов (важно)»; `PLAN.md` этап 62;
+   `.planning/plan-todo.md` (закрыт пункт + новый про E2E), `.planning/SESSIONS.md` (сессия 62).
+4. **`VERSION` → `2.61.0`** в двух конфигах, `ASSEMBLY_DATE` — `2026-11-28`.
+5. Гейты: `typecheck` 0, `lint` 0, `format:check` 0, frontend 460 suites / 3212 тестов.
 
 ## Следующие шаги
 
-1. **Выкат в прод (незакрытый пункт 60.6):** прод на `2.58.0`, в git — `2.60.0`.
-   На сервере: `firebase deploy --only firestore:rules`, затем `./deploy.sh`;
-   убедиться, что в проде `2.60.0` и клиенты не получают 409.
-2. Закрывать долги из `.planning/plan-todo.md` по приоритету: сначала 🔴, потом 🟠
-   (долг `format:check:all`, обрыв цепочки фронтенд-тестов на первом упавшем конфиге).
-3. При первой «боевой» задаче — прогнать отчёт через `bash .planning/scripts/report-gate.sh`
-   и убедиться, что правила из `.clinerules/` подгружаются без конфликтов.
+1. **Выкат в прод (незакрытый пункт 60.6):** прод на `2.58.0`, в git — `2.61.0`. Без деплоя баг
+   в проде остаётся: владелец не сможет сохранить профиль компании.
+   На сервере: `firebase deploy --only firestore:rules`, затем `./deploy.sh`; проверить, что в проде
+   `2.61.0` и клиенты не получают 409.
+2. После деплоя — проверить в браузере: `/company-profile` → ссылка на Google-таблицу → «Сохранить»
+   → 200 и данные в Firestore.
+3. E2E-сценарий сохранения профиля компании (пункт 🟠 в `.planning/plan-todo.md`, `e2e/admin/`).
+4. Долги по приоритету: `format:check:all` (~1485 файлов), обрыв цепочки фронтенд-тестов.
 
 ## Коммит
 
-`config: правила оркестрации и отчётов, typecheck-гейт, format:check по изменённым файлам`
+`fix: сохранение профиля компании — конверт companyData в POST /company/update`
 
 ## Предупреждения/заметки
 
-- `npm run format:check:all` **красный** — исторический долг (~1485 файлов). Это не регресс;
+- **Конверты тел запросов:** изменяющие эндпоинты бэкенда читают именованное поле
+  (`companyData`, `userData`), а не плоский объект. При правке любого API сверяться с контроллером
+  (`packages/backend/src/controllers/*/*.controller.ts`) — так уже потеряли конверт один раз.
+- `npm run format:check:all` **красный** — исторический долг (~1485 файлов), не регресс;
   гейт сессии — `npm run format:check` (только изменённые файлы).
 - Фронтенд `npm test` — цепочка `test:unit && test:entities && …`: падение первого конфига
-  не даёт запуститься остальным. Полная картина — только по логам каждого конфига отдельно.
-- `VERSION` обязателен синхронно в `packages/frontend/src/app/config/index.ts` и
-  `packages/backend/src/app/config/index.ts`; теперь это проверяет `config.test.ts`
-  (читает исходник бэкенда), но при правке одного файла тест упадёт — это ожидаемо.
-- `ASSEMBLY_DATE` больше не обязана совпадать с сегодняшним днём, но не должна быть в будущем.
+  не даёт запуститься остальным.
+- `VERSION` синхронно в `packages/frontend/src/app/config/index.ts` и
+  `packages/backend/src/app/config/index.ts`; это проверяет `config.test.ts`.
+  `ASSEMBLY_DATE` не должна быть в будущем.
 - Firebase Storage в прод НЕ используется — деплой только `firebase deploy --only firestore:rules`.
 - Серверный путь: `/var/www/vtempe/data/rhythm2`; секреты — `/etc/rhythm/`.
-- Коммит делать через `git commit -F /tmp/commit-msg.txt` (бэктики в `-m` ломает zsh).
+- Коммит делать через `git commit -F /tmp/commit-msg.txt` (бэктики в `-m` ломают zsh).
 - Подробности сессии — `.planning/SESSIONS.md`, живые задачи — `.planning/plan-todo.md`.

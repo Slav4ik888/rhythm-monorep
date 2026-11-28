@@ -302,6 +302,26 @@ Zustand-стор (`...state`). `state` включает action-функции с
 **Долг, зафиксированный этой сессией** (см. `.planning/plan-todo.md`): `format:check:all` красный
 (~1485 файлов); фронтенд `npm test` обрывается на первом упавшем конфиге.
 
+### Этап 62 — Профиль компании не сохранялся: конверт `companyData` в `POST /api/company/update`
+
+**Причина (баг из прода):** владелец добавил ссылку на Google-таблицу в профиле компании
+(Самваро, `info@samvaro.ru`) — `400 {"general":"invalid body required field"}`. Бэкенд читает
+`body.companyData` (`updateCompanyModel` берёт `companyData.id`), а фронтенд после коммита
+`6edf3b4` («полное удаление Redux») отправлял компанию плоским объектом. Обе стороны были
+покрыты своими тестами, поэтому расхождение не ловилось.
+
+- [x] 62.1 `shared/api/features/company/index.ts` — `updateCompany` отправляет `{ companyData }`
+      (как в легаси-версии `patch(..., { companyData })` и в DTO `UpdateCompanyDto`).
+- [x] 62.2 `shared/api/hooks/use-company-queries.ts` — `useUpdateCompanyMutation` отправляет тот же конверт.
+- [x] 62.3 Тесты: `company.test.ts` и `use-company-queries.test.ts` ожидают конверт;
+      добавлен контрактный `describe('контракт с бэкендом (POST /company/update)')` — читает
+      `body.companyData` из `packages/backend/src/controllers/company/company.controller.ts`
+      и `companyData` из `dto/index.ts` (по образцу `app/config/config.test.ts`).
+- [x] 62.4 `README.dev.md` — раздел «Конверты тел запросов (важно)» под таблицей API-эндпоинтов.
+- [x] 62.5 `VERSION` → `2.61.0` + `ASSEMBLY_DATE` → `2026-11-28` в ДВУХ конфигах.
+- [x] 62.6 Верификация: `typecheck` (0), `lint` (0), `format:check` (0), frontend
+      (460 suites / 3212 тестов) — зелёные.
+
 ---
 
 ## Правила ведения плана

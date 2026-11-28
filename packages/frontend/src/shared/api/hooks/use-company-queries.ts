@@ -58,7 +58,8 @@ export const useUpdateCompanyMutation = () => {
   return useMutation({
     mutationFn: async (company: PartialCompany): Promise<void> => {
       store.getState().startLoading();
-      const { data } = await api.post(API_PATHS.company.update, company);
+      // Бэкенд ждёт конверт { companyData } — тот же контракт, что в shared/api/features/company.
+      const { data } = await api.post(API_PATHS.company.update, { companyData: company });
       store.getState().finishUpdateCompany(data as Partial<ParamsCompany>);
       // Перезагружаем параметры компании после обновления
       if (company.id) {

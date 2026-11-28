@@ -398,6 +398,21 @@ partners/{partnerId}
 | GET   | `/api/logs/download/:name/:pass`       | Скачивание логов                            |
 | GET   | `/api/logs/clear/:name/:pass`          | Очистка логов                               |
 
+### Конверты тел запросов (важно)
+
+Изменяющие эндпоинты принимают данные **в именованном поле**, а не плоским объектом:
+
+- `POST /api/company/update` — `{ "companyData": { "id": "<companyId>", "googleData": { "url": "..." } } }`;
+- `POST /api/user/update` — `{ "userData": { ... } }`.
+
+Фронтенд оборачивает тело в `packages/frontend/src/shared/api/features/company/index.ts`
+(`updateCompany`) и `packages/frontend/src/shared/api/hooks/use-company-queries.ts`
+(`useUpdateCompanyMutation`). Если отправить компанию плоским объектом, `updateCompanyModel`
+не найдёт `companyData.id` и вернёт `400 {"general":"invalid body required field"}` — так
+и было сломано сохранение профиля компании с коммита `6edf3b4` (сессия 62). Совпадение конверта
+зафиксировано контрактным тестом `packages/frontend/src/shared/api/features/company/company.test.ts`
+(читает `body.companyData` из исходника NestJS-контроллера).
+
 ---
 
 ## Переменные окружения

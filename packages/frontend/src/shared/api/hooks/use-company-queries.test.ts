@@ -96,7 +96,7 @@ describe('use-company-queries', () => {
 
       await result.current.mutateAsync(company);
 
-      expect(api.post).toHaveBeenCalledWith('/company/update', company);
+      expect(api.post).toHaveBeenCalledWith('/company/update', { companyData: company });
       expect(companyState.finishUpdateCompany).toHaveBeenCalledWith({ id: 'c1' });
       expect(api.get).toHaveBeenCalledWith('/paramsCompany/get?companyId=c1&dashboardSheetId=');
     });

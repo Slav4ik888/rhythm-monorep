@@ -1,5 +1,7 @@
 // packages/frontend/src/shared/api/features/company/company.test.ts
 
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import { getParamsCompany, updateCompany, deleteSheet } from './index';
 import { api } from 'shared/api';
 import { API_PATHS } from 'shared/api/api-paths';
@@ -94,7 +96,7 @@ describe('company api', () => {
       await updateCompany(company);
 
       expect(companyState.startLoading).toHaveBeenCalled();
-      expect(api.post).toHaveBeenCalledWith(API_PATHS.company.update, company);
+      expect(api.post).toHaveBeenCalledWith(API_PATHS.company.update, { companyData: company });
       expect(companyState.finishUpdateCompany).toHaveBeenCalledWith({ id: 'company-1' });
       // Повторный запрос параметров компании
       expect(api.get).toHaveBeenCalledWith(`${API_PATHS.paramsCompany.get}?companyId=company-1&dashboardSheetId=`);
@@ -134,6 +136,24 @@ describe('company api', () => {
 
       expect(uiState.setErrorStatus).toHaveBeenCalledWith(500);
       expect(companyState.failDeleteSheet).toHaveBeenCalledWith({ general: 'Ошибка' });
+    });
+  });
+
+  // Контрактный тест: фронт и бэкенд обязаны использовать одинаковый конверт тела запроса.
+  // Без него расхождение (фронт — плоское тело, бэкенд — body.companyData) не ловилось:
+  // у каждой стороны свои тесты, зелёные по отдельности, а сохранение профиля компании падало
+  // с 400 «invalid body required field». Бэкенд читается из исходника, как в app/config/config.test.ts.
+  describe('контракт с бэкендом (POST /company/update)', () => {
+    const backendControllerDir = resolve(__dirname, '../../../../../../backend/src/controllers/company');
+
+    it('бэкенд объявляет конверт companyData в DTO', () => {
+      const dtoSource = readFileSync(resolve(backendControllerDir, 'dto/index.ts'), 'utf8');
+      expect(dtoSource).toMatch(/class UpdateCompanyDto[\s\S]*companyData/);
+    });
+
+    it('контроллер бэкенда читает данные из body.companyData', () => {
+      const controllerSource = readFileSync(resolve(backendControllerDir, 'company.controller.ts'), 'utf8');
+      expect(controllerSource).toMatch(/body\.companyData/);
     });
   });
 });

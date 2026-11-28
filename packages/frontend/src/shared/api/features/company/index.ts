@@ -37,7 +37,10 @@ export const updateCompany = async (company: PartialCompany): Promise<void> => {
   const store = useCompanyStore.getState();
   store.startLoading();
   try {
-    const { data } = await api.post(API_PATHS.company.update, company);
+    // Бэкенд читает данные компании из конверта { companyData } (см.
+    // packages/backend/src/controllers/company/company.controller.ts). Плоское тело давало
+    // 400 «invalid body required field» — профиль компании не сохранялся.
+    const { data } = await api.post(API_PATHS.company.update, { companyData: company });
     store.finishUpdateCompany(data as Partial<ParamsCompany>);
     await getParamsCompany({ companyId: company.id!, dashboardSheetId: '' });
   } catch (err: any) {

@@ -27,3 +27,15 @@
 - Коммит: `config: правила оркестрации и отчётов, typecheck-гейт, format:check по изменённым файлам`
 - Осталось / заметки: выкат в прод (60.6); долг `format:check:all` (~1485 файлов);
   фронтенд `npm test` обрывается на первом упавшем конфиге.
+
+## Сессия 62 · 28.11.2026 · Профиль компании не сохранялся (400 `invalid body required field`)
+
+- Сделано: найден рассинхрон контракта `POST /api/company/update` — бэкенд читает `body.companyData`,
+  фронт с коммита `6edf3b4` слал плоское тело. Исправлено в `shared/api/features/company/index.ts`
+  (`updateCompany`) и `shared/api/hooks/use-company-queries.ts` (`useUpdateCompanyMutation`);
+  тесты ожидают конверт, добавлен контрактный `describe`, читающий исходник NestJS-контроллера
+  (по образцу `app/config/config.test.ts`); `README.dev.md` — раздел «Конверты тел запросов»;
+  `PLAN.md` этап 62; `VERSION` → `2.61.0` (`ASSEMBLY_DATE` — 2026-11-28) в двух конфигах.
+- Коммит: `fix: сохранение профиля компании — конверт companyData в POST /company/update`
+- Осталось / заметки: выкат в прод (прод на 2.58.0); E2E-сценарий сохранения профиля компании —
+  новый пункт `plan-todo.md`; остальные эндпоинты проверять на конверт при следующей правке API.
