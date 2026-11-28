@@ -271,10 +271,42 @@ Zustand-стор (`...state`). `state` включает action-функции с
 - [ ] 60.6 Выкатить код в прод (`./deploy.sh` на сервере), чтобы `VERSION 2.59.0` ушёл в прод
       (сейчас бэкенд и фронт в проде на 2.58.0, а в git — 2.59.0).
 
+### Этап 61 — Правила оркестрации, typecheck-гейт и честные проверки форматирования
+
+**Причина:** работа шла по свободному порядку — не было ролей, реестра живых задач и формы отчёта;
+гейт `format:check` проверял весь репозиторий и был красным всегда, а `config.test.ts` падал в любой
+день, кроме дня сборки, и обрывал всю цепочку фронтенд-тестов.
+
+- [x] 61.1 `.clinerules/orchestrator.md` — режимы (стандартный / в бэклог / консультация), Шаг 0,
+      5 ролей (планировщик → разработчик → тестировщик → ревьюер → финализатор), гейты, финализация
+      с `VERSION` в двух конфигах, правило языка ответов и «где выполнять».
+- [x] 61.2 `.clinerules/report.md` — скелет отчёта, 3 жёстких требования, механический гейт,
+      самопроверка и примеры «плохо/хорошо».
+- [x] 61.3 Скрипты: `.planning/scripts/report-gate.sh` (проверка отчёта грепами) и
+      `format-changed.sh` (prettier только по изменённым относительно `HEAD` файлам).
+- [x] 61.4 Реестры планирования: `.planning/plan-todo.md` (живые задачи), `.planning/SESSIONS.md`
+      (история сессий одной записью), `.planning/archive/README.md` (правила архива),
+      `.planning/current-task-plan.md` (план текущей сессии, шаг 4.0).
+- [x] 61.5 Гейты: `npm run typecheck` (per-package `tsc --noEmit`: shared → backend → frontend),
+      `format:check` → только изменённые файлы, `format:check:all` → полный прогон,
+      добавлен `.prettierignore`, из lint-staged убран `.md`.
+- [x] 61.6 `config.test.ts` переписан: вместо «`ASSEMBLY_DATE` = сегодня» — формат версии и даты,
+      дата не в будущем, и сверка `VERSION` фронта с `packages/backend/src/app/config/index.ts`
+      (защита от 409 `CheckVersionInterceptor`).
+- [x] 61.7 `VERSION` → `2.60.0` + `ASSEMBLY_DATE` → `2026-11-28` в ДВУХ конфигах.
+- [x] 61.8 Документация: `README.dev.md` (гейты и соглашения), `PLAN.md` (правила ведения плана),
+      `.clinerules/test-policy.md` (команды гейтов, счётчики, тест конфига).
+- [x] 61.9 Верификация: `typecheck` (0), `lint` (0), `format:check` (0); backend (181 suites /
+      1179 тестов), frontend (460 suites / 3206 тестов) — зелёные. `config.test.ts`: 4 теста.
+
+**Долг, зафиксированный этой сессией** (см. `.planning/plan-todo.md`): `format:check:all` красный
+(~1485 файлов); фронтенд `npm test` обрывается на первом упавшем конфиге.
+
 ---
 
 ## Правила ведения плана
 
-1. В конце каждой сессии: отметить выполненное `[x]`, обновить `.planning/prompt-for-next.md` (контекст, следующие шаги, коммит), при изменении кода — поднять `VERSION` в двух файлах.
-2. В начале каждой сессии: прочитать `.planning/prompt-for-next.md` и `PLAN.md`.
-3. Задача считается завершённой, когда `npm run lint` (0 ошибок) и `npm run test -w packages/backend` + `npm run test -w packages/frontend` проходят без ошибок.
+1. В конце каждой сессии: отметить выполненное `[x]`, обновить `.planning/prompt-for-next.md` (контекст, следующие шаги, коммит), дописать запись в `.planning/SESSIONS.md`, закрыть/завести пункты в `.planning/plan-todo.md`; при изменении кода — поднять `VERSION` в двух файлах синхронно.
+2. В начале каждой сессии: прочитать `.planning/prompt-for-next.md`, `PLAN.md` и `.planning/plan-todo.md`.
+3. Задача считается завершённой, когда проходят все гейты: `npm run typecheck` (0 ошибок), `npm run lint` (0 warnings), `npm run format:check` (только изменённые файлы) и тесты затронутых пакетов — `npm run test -w packages/backend` и/или `npm run test -w packages/frontend`.
+4. Порядок ролей, гейтов и финализации описан в `.clinerules/orchestrator.md`; форма отчёта владельцу — `.clinerules/report.md`. Этот файл фиксирует **что** делается (этапы и статусы), правила — **как**.

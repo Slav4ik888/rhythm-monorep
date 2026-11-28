@@ -75,13 +75,18 @@
 ## Команды для запуска
 
 ```bash
+# Гейты перед тестами (быстрее и точнее, чем ловить ошибку в прогоне)
+npm run typecheck                          # tsc --noEmit: shared → backend → frontend
+npm run lint                               # ESLint, max-warnings 0
+npm run format:check                       # Prettier по изменённым файлам
+
 # Бэкенд
 npm run test -w packages/backend          # Все тесты
 npm run test:coverage -w packages/backend  # С покрытием
 npm run test:watch -w packages/backend     # Watch mode
 
 # Фронтенд
-npm run test -w packages/frontend          # Все тесты
+npm run test -w packages/frontend          # Все тесты (5 конфигов)
 npm run test:coverage -w packages/frontend  # С покрытием
 npm run test:watch -w packages/frontend     # Watch mode
 
@@ -90,6 +95,11 @@ npx playwright test                        # Все E2E
 npx playwright test --project=customer     # Только покупатель
 npx playwright test --project=admin        # Только админ
 ```
+
+Прогон фронтенда — цепочка `test:unit && test:entities && test:features && test:shared && test:widgets`:
+падение первого конфига обрывает остальные. Если нужно увидеть полную картину сразу — запускай
+конфиги по отдельности:
+`npx jest -c packages/frontend/config/jest/jest.config-entities.js` (аналогично `-features`, `-shared`, `-widgets`).
 
 ## Приоритет блоков для покрытия тестами (Бэкенд)
 
@@ -154,7 +164,13 @@ npx playwright test --project=admin        # Только админ
 | admin    | `e2e/admin/dashboard.spec.ts`  | 2     |
 
 **Итого (весь проект):** 181 suites (backend) + 460 suites (frontend) + 6 suites (e2e) = **647 suites**;
-1179 тестов (backend) + 3189 тестов (frontend) + 22 теста (e2e) = **4390 тестов**.
+1179 тестов (backend) + 3206 тестов (frontend) + 22 теста (e2e) = **4407 тестов**.
 
 **Покрытие фронтенда:** unit/integration — есть; E2E (Playwright) — smoke-тесты (guest/customer/admin) +
 сценарии входа/регистрации (моки `/api/*`), реферальной программы (`?ref=`), PWA (манифест + SW). **Lint:** 0 ошибок.
+
+**Конфиг как тест:** `packages/frontend/src/app/config/config.test.ts` проверяет формат `VERSION`
+и `ASSEMBLY_DATE`, дату «не в будущем» и **сверяет версию фронта с
+`packages/backend/src/app/config/index.ts`** (читает исходник через `fs`). Причина: рассинхрон версий
+даёт 409 от `CheckVersionInterceptor` и принудительную перезагрузку клиентов. Если правишь версию
+только в одном файле — тест падает, и это ожидаемо.

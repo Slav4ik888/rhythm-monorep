@@ -1,0 +1,11 @@
+node_modules
+packages/*/build
+packages/*/dev-dist
+packages/*/server
+packages/*/dist
+coverage
+playwright-report
+test-results
+logs
+package-lock.json
+dump.rdb

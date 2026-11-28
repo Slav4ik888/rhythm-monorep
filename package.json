@@ -12,12 +12,14 @@
     "build": "npm run build -w packages/backend && npm run build -w packages/frontend",
     "lint": "eslint . --ext .ts,.tsx --max-warnings 0",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
+    "typecheck": "npm run typecheck -w packages/shared && npm run typecheck -w packages/backend && npm run typecheck -w packages/frontend",
     "test": "npm test -w packages/backend && npm test -w packages/frontend",
     "test:e2e": "playwright test",
     "test:e2e:pwa": "playwright test --config playwright.pwa.config.ts",
     "test:e2e:ui": "playwright test --ui",
-    "format": "prettier --write \"**/*.{ts,tsx,json,scss,css,md}\"",
-    "format:check": "prettier --check \"**/*.{ts,tsx,json,scss,css,md}\"",
+    "format": "prettier --write \"{packages,e2e}/**/*.{ts,tsx,js,jsx,json,scss,css}\" \"*.{ts,js,json}\"",
+    "format:check": "bash .planning/scripts/format-changed.sh",
+    "format:check:all": "prettier --check \"{packages,e2e}/**/*.{ts,tsx,js,jsx,json,scss,css}\" \"*.{ts,js,json}\"",
     "prepare": "husky"
   },
   "lint-staged": {
@@ -25,7 +27,7 @@
       "eslint --max-warnings 0",
       "prettier --write"
     ],
-    "*.{json,scss,css,md}": [
+    "*.{json,scss,css}": [
       "prettier --write"
     ]
   },

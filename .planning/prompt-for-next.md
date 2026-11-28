@@ -2,44 +2,52 @@
 
 ## Дата
 
-19.09.2026 (сессия 60)
+28.11.2026 (сессия 61)
 
 ## Контекст: что сделано в этой сессии
 
-### Этап 60 — Выкат в прод: проверки готовности + боевые Firebase-правила
+### Этап 61 — Перенос правил оркестрации из `samvaro-shop` + починка гейтов
 
-Выполнялись ручные шаги на боевом сервере (по «Следующие шаги» сессии 59):
-
-1. `bash check-prod-readiness.sh` на сервере — все критические проверки пройдены
-   (14 OK / 0 FAIL / 5 WARN; WARN — только напоминание про Firebase rules).
-2. При деплое правил выяснилось: **Firebase Storage в проекте НЕ используется** (только
-   Firestore + Auth). `firebase deploy --only firestore:rules,storage:rules` падает с
-   «Firebase Storage has not been set up» — сервис Storage на проекте не включён.
-   Правильно: `firebase deploy --only firestore:rules`.
-3. Обновлены `check-prod-readiness.sh` и `README.dev.md`: деплой только `firestore:rules` +
-   заметка, что Storage в прод не используется (`storage.rules` — для эмуляторов и на будущее).
-4. `VERSION` → `2.59.0` + `ASSEMBLY_DATE` → `2026-09-19` в ДВУХ конфигах.
+1. **Правила агента:** `.clinerules/orchestrator.md` (режимы «стандартный / в бэклог / консультация»,
+   Шаг 0 — сбор контекста, 5 ролей: планировщик → разработчик → тестировщик → ревьюер → финализатор,
+   гейты, финализация с `VERSION` в двух конфигах) и `.clinerules/report.md` (скелет отчёта,
+   3 требования, механический гейт, самопроверка, примеры «плохо/хорошо»).
+2. **Скрипты:** `.planning/scripts/report-gate.sh` (проверка отчёта грепами),
+   `format-changed.sh` (prettier только по изменённым файлам).
+3. **Реестры:** `.planning/plan-todo.md` (живые задачи), `.planning/SESSIONS.md` (история сессий),
+   `.planning/archive/README.md` (правила архива), `.planning/current-task-plan.md` (план сессии).
+4. **Гейты в `package.json`:** `npm run typecheck` (shared → backend → frontend, per-package `tsc`),
+   `format:check` → изменённые файлы, `format:check:all` → весь репозиторий (сейчас красный),
+   `.prettierignore`, из lint-staged убран `.md`.
+5. **`config.test.ts` переписан:** падал в любой день, кроме дня сборки, и обрывал всю цепочку
+   фронтенд-тестов; теперь 4 инварианта + сверка `VERSION` фронта и бэкенда.
+6. **`VERSION` → `2.60.0`** в двух конфигах, `ASSEMBLY_DATE` → `2026-11-28`.
 
 ## Следующие шаги
 
-1. На боевом сервере выполнить `firebase deploy --only firestore:rules` и убедиться в
-   Firebase Console (project `rhythm-g2d7`), что Firestore в режиме «закрыто»
-   (`allow read, write: if false`).
-2. После деплоя правил выкатить обновлённый код (`./deploy.sh` на сервере), чтобы
-   `VERSION 2.59.0` ушёл в прод (сейчас бэкенд и фронт в проде на 2.58.0, а в git — 2.59.0).
+1. **Выкат в прод (незакрытый пункт 60.6):** прод на `2.58.0`, в git — `2.60.0`.
+   На сервере: `firebase deploy --only firestore:rules`, затем `./deploy.sh`;
+   убедиться, что в проде `2.60.0` и клиенты не получают 409.
+2. Закрывать долги из `.planning/plan-todo.md` по приоритету: сначала 🔴, потом 🟠
+   (долг `format:check:all`, обрыв цепочки фронтенд-тестов на первом упавшем конфиге).
+3. При первой «боевой» задаче — прогнать отчёт через `bash .planning/scripts/report-gate.sh`
+   и убедиться, что правила из `.clinerules/` подгружаются без конфликтов.
 
 ## Коммит
 
-`infra: деплой Firestore-правил (storage не используется) + фикс напоминаний в check-prod-readiness.sh/README.dev.md`
+`config: правила оркестрации и отчётов, typecheck-гейт, format:check по изменённым файлам`
 
 ## Предупреждения/заметки
 
-- Firebase Storage в прод НЕ используется — не включай его (требует Blaze-план/биллинг и не нужно).
-  Деплой только `firebase deploy --only firestore:rules`.
-- `firebase deploy` требует `.firebaserc`/`firebase use rhythm-g2d7` (`.firebaserc` в .gitignore).
-- `check-prod-readiness.sh` — read-only; WARN про Firebase rules на код выхода не влияет.
-- `ASSEMBLY_DATE` (`2026-09-19`) — сегодняшняя дата; не менять без смены даты, иначе падает
-  `config.test.ts` («ASSEMBLY_DATE — сегодняшняя дата»).
-- `VERSION` должен быть синхронен в `packages/frontend/src/app/config/index.ts` и
-  `packages/backend/src/app/config/index.ts` (CheckVersionInterceptor → 409 при рассинхроне).
+- `npm run format:check:all` **красный** — исторический долг (~1485 файлов). Это не регресс;
+  гейт сессии — `npm run format:check` (только изменённые файлы).
+- Фронтенд `npm test` — цепочка `test:unit && test:entities && …`: падение первого конфига
+  не даёт запуститься остальным. Полная картина — только по логам каждого конфига отдельно.
+- `VERSION` обязателен синхронно в `packages/frontend/src/app/config/index.ts` и
+  `packages/backend/src/app/config/index.ts`; теперь это проверяет `config.test.ts`
+  (читает исходник бэкенда), но при правке одного файла тест упадёт — это ожидаемо.
+- `ASSEMBLY_DATE` больше не обязана совпадать с сегодняшним днём, но не должна быть в будущем.
+- Firebase Storage в прод НЕ используется — деплой только `firebase deploy --only firestore:rules`.
 - Серверный путь: `/var/www/vtempe/data/rhythm2`; секреты — `/etc/rhythm/`.
+- Коммит делать через `git commit -F /tmp/commit-msg.txt` (бэктики в `-m` ломает zsh).
+- Подробности сессии — `.planning/SESSIONS.md`, живые задачи — `.planning/plan-todo.md`.
