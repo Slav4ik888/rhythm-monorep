@@ -192,8 +192,9 @@ else
   warn "$REPO_DIR/storage.rules не найден"
 fi
 
-warn "Проверь, что боевые правила Firestore закрыты: выполни на машине с firebase CLI"
-warn "  firebase deploy --only firestore:rules"
+warn "Проверь, что боевые правила Firestore закрыты: деплой правил идёт С МАКА (на VPS CLI нет)"
+warn "  cd ~/Development/rhythm && firebase deploy --only firestore:rules --project rhythm-g2d7"
+warn "Повторный деплой идемпотентен: при совпадении CLI пишет «already up to date»."
 warn "Storage в прод НЕ используется (только Firestore + Auth): сервис Storage на проекте"
 warn "не включён, и деплой 'firestore:rules,storage:rules' падает с «Firebase Storage has"
 warn "not been set up». storage.rules в репо — только для эмуляторов и на будущее."

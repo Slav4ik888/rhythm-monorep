@@ -17,8 +17,10 @@
 ## 🔴 Срочно
 
 - [ ] **Выкат в прод** (пункт 60.6 `PLAN.md`): прод на `2.58.0`, в git — `2.61.0`.
-      Нужно на сервере: `firebase deploy --only firestore:rules`, затем `./deploy.sh`;
-      проверить, что `VERSION` в проде `2.61.0` и клиенты не получают 409.
+      ✅ Шаг `firebase deploy --only firestore:rules` сделан **с мака** 28.11.2026 — правила в облаке
+      уже совпадали с репозиторием (`already up to date`); на VPS Firebase CLI нет и не нужно.
+      Осталось на сервере: `./deploy.sh` (git reset → `npm ci` → сборки → restart systemd),
+      затем проверить, что в проде `VERSION` = `2.61.0` и клиенты не получают 409.
       · где: VPS `root@…:/var/www/vtempe/data/rhythm2`
 
 ## 🟠 Средне

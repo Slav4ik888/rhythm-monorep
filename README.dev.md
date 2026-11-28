@@ -580,6 +580,27 @@ systemctl daemon-reload
 systemctl restart rhythm-server
 ```
 
+### Firebase rules — деплой ТОЛЬКО с мака (на VPS CLI нет)
+
+`firebase deploy` **не делается на сервере**: там нет Firebase CLI (`firebase: command not found`),
+и он не нужен. Правила Firestore деплоятся с локальной машины разработчика.
+
+```bash
+# где: мак (~/Development/rhythm), один раз — firebase login
+cd ~/Development/rhythm
+firebase deploy --only firestore:rules --project rhythm-g2d7 --non-interactive
+```
+
+- `.firebaserc` в репозитории **нет** (сознательно: project id не хардкодим), поэтому `--project`
+  обязателен.
+- `firebase.json` содержит также `storage.rules`, но Storage в прод не включён —
+  `--only firestore:rules` его не трогает.
+- Повторный деплой безопасен и идемпотентен: если правила в облаке те же, CLI пишет
+  `latest version of firestore.rules already up to date, skipping upload` и всё равно
+  завершает со `Deploy complete!`. Именно это и произошло 28.11.2026 (сессия 62): закрытые правила
+  (`allow read, write: if false`) уже были применены — шаг чек-листа закрыт.
+- Проверка вручную, если нужно: Firebase Console → проект `rhythm-g2d7` → Firestore → Rules.
+
 ### Серверная инфраструктура (prod)
 
 - **systemd-юнит живёт в `/etc/systemd/system/rhythm-server.service`** (НЕ в каталоге проекта,
@@ -612,10 +633,11 @@ bash check-prod-readiness.sh
 3. **Redis** — отвечает на `redis-cli ping` (в production при недоступном Redis сервер падает на старте).
 4. **systemd-юнит** — `/etc/systemd/system/rhythm-server.service` существует, сервис `active`.
 5. **Nginx** — `nginx -t` валиден, сайт в `sites-enabled/`.
-6. **Firebase rules** — напоминание применить закрытые правила Firestore:
-   `firebase deploy --only firestore:rules` (или проверить в Firebase Console, project
-   `rhythm-g2d7`). `firestore.rules` в репо закрыт (`allow read, write: if false`). Storage в прод
-   не используется — деплой `storage:rules` не нужен (сервис Storage на проекте не включён).
+6. **Firebase rules** — правила Firestore деплоятся **с мака**, не с сервера (на VPS нет Firebase CLI):
+   `firebase deploy --only firestore:rules --project rhythm-g2d7` в `~/Development/rhythm`
+   (подробно — раздел «Firebase rules — деплой ТОЛЬКО с мака»). `firestore.rules` в репо закрыт
+   (`allow read, write: if false`). Storage в прод не используется — деплой `storage:rules` не нужен
+   (сервис Storage на проекте не включён).
 
 Выходной код `1` при критичных проблемах (`[FAIL]`); предупреждения (`[WARN]`) на выход не влияют.
 
