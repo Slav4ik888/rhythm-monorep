@@ -398,6 +398,20 @@ partners/{partnerId}
 | GET   | `/api/logs/download/:name/:pass`       | Скачивание логов                            |
 | GET   | `/api/logs/clear/:name/:pass`          | Очистка логов                               |
 
+### Права на шаблоны (`templates`)
+
+Шаблоны — глобальные записи, к компании не привязаны:
+
+- читать (`templates/getBunchesUpdated`, `templates/getTemplates`) — любой клиент;
+- менять/удалять — только `Owner`, `Super admin`, `Developer` (`assertCanEditTemplates`, иначе 403);
+- копировать элемент шаблона в **свой** дашборд («1»/«All» → `dashboard/view/createGroupItems`) —
+  владелец и участники с `a.f = 'e'` в `dashboardMembers` (`assertCanEditDashboard`).
+
+Фронт дублирует правило только для UI через `useCanEditTemplates`
+(`entities/dashboard-templates/model/hooks/use-can-edit-templates`): без прав не показываются
+удаление шаблона, плашка несохранённых изменений и `CopyToTemplatesBtn` (дашборд → шаблон).
+Подробности и таблица прав — `.planning/codebase/DASHBOARD-ACCESS.md`.
+
 ### Конверты тел запросов (важно)
 
 Изменяющие эндпоинты принимают данные **в именованном поле**, а не плоским объектом:

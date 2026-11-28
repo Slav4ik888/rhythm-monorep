@@ -41,3 +41,28 @@
   с мака (правила уже совпадали, `already up to date`), на VPS Firebase CLI нет — задокументировано
   в `README.dev.md`; E2E-сценарий сохранения профиля компании — новый пункт `plan-todo.md`;
   остальные эндпоинты проверять на конверт при следующей правке API.
+
+## Сессия 63 · 28.11.2026 · Копирование шаблонов в свой дашборд без прав на их редактирование
+
+- Задача владельца: сотрудник с доступом к редактированию дашборда должен уметь копировать
+  шаблоны-примеры в свой дашборд, но не должен иметь возможности их редактировать (шаблоны общие,
+  менять их может только владелец).
+- Разбор: бэкенд уже был устроен правильно — чтение шаблонов публичное, изменение/удаление под
+  `assertCanEditTemplates` (владелец/Super admin/Developer), копирование в дашборд идёт через
+  `dashboard/view/createGroupItems` с `assertCanEditDashboard`. Проблема была в UI: диалог
+  «Шаблоны» не отличался для ролей, сотрудник видел редакторские кнопки и не понимал, что
+  копирование ему разрешено.
+- Сделано: хук `useCanEditTemplates` (фронтовое зеркало `assertCanEditTemplates`, экспорт `Role`
+  из `entities/user`); self-guard в `delete-btn`, `unsaved`, `copy-to-template-btn`; новая плашка
+  `widgets/dashboard-templates/ui/configurator/read-only-note`; `add-to-dashboard-btn` проверяет
+  `useAccess().isDashboardAccessEdit` и без права показывает предупреждение; `CopyToTemplatesBtn`
+  в `widgets/view-configurator/ui/control/movement-row` только для владельца/привилегированных.
+- Тесты: unit хука `useCanEditTemplates`; `widgets/dashboard-templates/tests/dashboard-templates.test.tsx`
+  (DeleteBtn у владельца есть / у сотрудника нет, CopyToTemplatesBtn не рендерится); новый
+  `widgets/dashboard-templates/tests/add-to-dashboard-btn.test.tsx`.
+- Документация: `README.dev.md` → «Права на шаблоны (`templates`)»; `.planning/codebase/DASHBOARD-ACCESS.md`
+  → раздел «Права на шаблоны (примеры дашбордов)» с таблицей прав и тестами; `PLAN.md` этап 63;
+  `.planning/plan-todo.md` (закрытый пункт).
+- Коммит: `feat: копирование шаблонов в свой дашборд без прав на их редактирование`
+- Осталось / заметки: выкат в прод (прод на 2.58.0); `VERSION` → `2.62.0`; фронтовый гейт — только
+  зеркало, источник истины по-прежнему бэкенд (403).

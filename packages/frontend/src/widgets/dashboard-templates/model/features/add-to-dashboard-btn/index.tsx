@@ -7,7 +7,7 @@ import { useUser } from 'entities/user';
 import { useUI } from 'entities/ui';
 import { findAvailableBunchId } from 'shared/lib/structures/bunch';
 import { v4 as uuidv4 } from 'uuid';
-import { useCompany } from 'entities/company';
+import { useAccess, useCompany } from 'entities/company';
 import { usePages } from 'shared/lib/hooks';
 import { AddBtn } from 'shared/ui/configurators-components';
 import { useTheme } from 'app/providers/theme';
@@ -18,11 +18,14 @@ interface Props {
 
 /**
  * Кнопка добавления активного элемента шаблона в дашборд
- * либо целиком либо только 1
+ * либо целиком либо только 1.
+ * Копирование не меняет шаблон, поэтому прав на изменение шаблонов не требует —
+ * достаточно права на редактирование своего дашборда.
  */
 export const AddToDashboardBtn: FC<Props> = memo(({ type }) => {
   const { userId } = useUser();
   const { paramsCompanyId } = useCompany();
+  const { isDashboardAccessEdit } = useAccess();
   const { setWarningMessage } = useUI();
   const { selectedId, selectedTemplate, setOpened } = useDashboardTemplates();
   const { selectedItem, viewItems, serviceCreateGroupViewItems } = useDashboardViewServices();
@@ -32,6 +35,8 @@ export const AddToDashboardBtn: FC<Props> = memo(({ type }) => {
   const isAll = (type as any) === 'copyItemsAll';
 
   const handleClick = useCallback(() => {
+    if (!isDashboardAccessEdit)
+      return setWarningMessage('Нет прав на редактирование дашборда — добавлять элементы нельзя');
     if (!selectedId || !selectedTemplate) return setWarningMessage('Не выбран элемент для добавления');
     if (!canAddFromTemplate) return setWarningMessage('В выбранный в дашборде элемент нельзя добавлять элементы');
 
@@ -66,6 +71,7 @@ export const AddToDashboardBtn: FC<Props> = memo(({ type }) => {
 
     setOpened(false);
   }, [
+    isDashboardAccessEdit,
     selectedItem,
     paramsCompanyId,
     viewItems,

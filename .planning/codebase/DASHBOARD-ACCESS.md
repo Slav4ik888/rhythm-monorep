@@ -135,6 +135,48 @@ checkDashboardAccess(company, userEmail, scheme, requiredAccess, dashboardPageId
   владельца (`mockAuth` с `company.owner === user.email`, как в `e2e/admin/dashboard.spec.ts`).
   Дефолтный `createE2eUser()` (`Employee`) с пустым `dashboardMembers` даёт `isDashboardAccessView: false`.
 
+## Права на шаблоны (примеры дашбордов)
+
+Шаблоны (`templates`) — **глобальные** записи, к компании не привязаны, поэтому правила отличаются
+от прав на дашборд: смотреть может любой, менять — только владелец и привилегированные роли,
+а копировать в свой дашборд — любой, у кого есть право редактирования дашборда.
+
+| Действие                                                    | Кто может                                                       | Где проверяется                                                                 |
+| ----------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Смотреть шаблоны (`getBunchesUpdated`, `getTemplates`)      | все (эндпоинты публичные)                                       | —                                                                               |
+| Копировать элемент шаблона в свой дашборд («1» / «All»)     | владелец компании + участник с `a.f = 'e'` в `dashboardMembers`  | `assertCanEditDashboard` в `models/dashboard-view/handlers-view/create-group-items` |
+| Добавлять / менять / удалять шаблоны                        | `Owner`, `Super admin`, `Developer`                              | `assertCanEditTemplates` (`models/company/access/assert.ts`) в `templates/update` и `templates/delete` |
+
+Путь копирования в дашборд: `widgets/dashboard-templates/model/features/add-to-dashboard-btn` →
+`getCopyViewItem` (новые `id`, `parentId`, `createdAt`) → `POST /api/dashboard/view/createGroupItems`.
+Права на шаблоны в этом пути не нужны — только право редактирования дашборда.
+
+### Фронтовое зеркало: `useCanEditTemplates`
+
+`entities/dashboard-templates/model/hooks/use-can-edit-templates` → `boolean`
+(`Role.SUPER | Role.DEV | Role.OWNER`) дублирует `assertCanEditTemplates` **только для UI**:
+источник истины — бэкенд (403). Без этих прав не рендерятся:
+
+- `widgets/dashboard-templates/model/features/delete-btn` — удаление шаблона/элемента шаблона;
+- `widgets/dashboard-templates/model/features/unsaved` — плашка несохранённых изменений шаблона;
+- `features/dashboard-templates/ui/copy-to-template-btn` — копирование **из** дашборда **в** шаблоны
+  (кнопка в `widgets/view-configurator/ui/control/movement-row`);
+- вместо них в конфигураторе шаблонов показывается
+  `widgets/dashboard-templates/ui/configurator/read-only-note` («примеры общие, менять их может
+  только владелец; чтобы добавить в свой дашборд — выберите элемент и нажмите «1» или «All»»).
+
+Обратное направление — `add-to-dashboard-btn` — гейтится `useAccess().isDashboardAccessEdit`
+(а не правами на шаблоны) и без права редактирования дашборда показывает предупреждение
+«Нет прав на редактирование дашборда — добавлять элементы нельзя».
+
+### Тесты шаблонных прав
+
+| Файл                                                                                   | Покрытие                                                            |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `entities/dashboard-templates/model/hooks/use-can-edit-templates/tests/…test.ts`       | SUPER/DEV/OWNER → `true`, EMPLOYEE/пустая роль → `false`            |
+| `widgets/dashboard-templates/tests/dashboard-templates.test.tsx`                       | `DeleteBtn` у владельца есть, у сотрудника не рендерится            |
+| `widgets/dashboard-templates/tests/add-to-dashboard-btn.test.tsx`                      | сотрудник с правом на дашборд копирует шаблон; без права — warning  |
+
 ## Тесты
 
 | Файл                                                                      | Покрытие                                                |

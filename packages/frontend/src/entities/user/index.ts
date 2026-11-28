@@ -1,6 +1,7 @@
 // packages/frontend/src/entities/user/index.ts
 
 export type { User, PartialUser } from './types';
+export { Role } from './types';
 export { useUser } from './model/hooks';
 
 export { useUserStore } from './model/store';

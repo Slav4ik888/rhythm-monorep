@@ -1,5 +1,5 @@
 import { FC, memo, useCallback } from 'react';
-import { useDashboardTemplates } from 'entities/dashboard-templates';
+import { useCanEditTemplates, useDashboardTemplates } from 'entities/dashboard-templates';
 import { DeleteButton } from 'shared/ui/buttons/delete-button';
 import { useTheme, CustomTheme } from 'app/providers/theme';
 
@@ -22,6 +22,7 @@ interface Props {
 /** Конфигуратор шаблонов */
 export const DeleteBtn: FC<Props> = memo(({ type }) => {
   const sx = useStyles(useTheme(), type);
+  const canEditTemplates = useCanEditTemplates();
   const { isMainItem, selectedTemplate, deleteSelectedViewItem, serviceDeleteTemplate } = useDashboardTemplates();
 
   const handleDelete = useCallback(() => {
@@ -35,6 +36,9 @@ export const DeleteBtn: FC<Props> = memo(({ type }) => {
       deleteSelectedViewItem();
     }
   }, [type, selectedTemplate, serviceDeleteTemplate, deleteSelectedViewItem]);
+
+  // Шаблоны общие для всех компаний: удалять их может только владелец и привилегированные роли
+  if (!canEditTemplates) return null;
 
   return (
     <DeleteButton

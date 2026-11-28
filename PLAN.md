@@ -322,6 +322,40 @@ Zustand-стор (`...state`). `state` включает action-функции с
 - [x] 62.6 Верификация: `typecheck` (0), `lint` (0), `format:check` (0), frontend
       (460 suites / 3212 тестов) — зелёные.
 
+### Этап 63 — Копирование шаблонов (примеров) в свой дашборд без прав на их редактирование
+
+**Задача владельца:** «есть возможность копировать, но у пользователя, которому дан доступ к
+редактированию, нет возможности копировать шаблоны, т.к. ему нельзя их редактировать — это могу только
+я. Давай сделаем возможность копировать их, чтобы вставлять в свой дашборд, но без возможности
+редактировать эти примеры».
+
+**Причина:** бэкенд был прав — копирование в дашборд (`dashboard/view/createGroupItems`) требует
+`assertCanEditDashboard`, а не прав на шаблоны; менять шаблоны может только владелец/привилегированные
+(`assertCanEditTemplates`). Проблема была в UI: диалог «Шаблоны» одинаков для всех, поэтому сотрудник
+видел редакторские кнопки (удаление шаблона/элемента, плашка несохранённых изменений) и не понимал,
+что копирование ему разрешено.
+
+- [x] 63.1 `entities/user/index.ts` — `Role` в публичном API сущности.
+- [x] 63.2 Новый хук `entities/dashboard-templates/model/hooks/use-can-edit-templates`
+      (`SUPER | DEV | OWNER`) — фронтовое зеркало `assertCanEditTemplates`, экспорт через
+      `model/hooks/index.ts` и `entities/dashboard-templates/index.ts`.
+- [x] 63.3 Self-guard `if (!canEditTemplates) return null`: `delete-btn`, `unsaved` (виджеты шаблонов),
+      `features/dashboard-templates/ui/copy-to-template-btn`.
+- [x] 63.4 Новая плашка `widgets/dashboard-templates/ui/configurator/read-only-note` — показывается
+      в конфигураторе шаблонов без прав («примеры общие, менять их может только владелец…»).
+- [x] 63.5 `add-to-dashboard-btn` — проверка `useAccess().isDashboardAccessEdit`: без права на
+      редактирование дашборда предупреждение вместо «молчаливого» 403.
+- [x] 63.6 `widgets/view-configurator/ui/control/movement-row` — `CopyToTemplatesBtn` только при
+      `canEditTemplates`.
+- [x] 63.7 Тесты: unit хука, `widgets/dashboard-templates/tests/dashboard-templates.test.tsx`
+      (DeleteBtn у владельца есть / у сотрудника нет, CopyToTemplatesBtn не рендерится),
+      новый `tests/add-to-dashboard-btn.test.tsx` (сотрудник копирует шаблон в свою компанию).
+- [x] 63.8 Документация: `README.dev.md` («Права на шаблоны»), `.planning/codebase/DASHBOARD-ACCESS.md`
+      (таблица прав + фронтовое зеркало + тесты).
+- [x] 63.9 `VERSION` → `2.62.0` + `ASSEMBLY_DATE` → `2026-11-28` в ДВУХ конфигах.
+- [x] 63.10 Верификация: `typecheck` (0), `lint` (0), `format:check` (0), frontend
+      (463 suites / 3228 тестов) — зелёные.
+
 ---
 
 ## Правила ведения плана

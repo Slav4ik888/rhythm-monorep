@@ -1,9 +1,10 @@
 import { FC, memo, useCallback } from 'react';
-import { useDashboardTemplates } from 'entities/dashboard-templates';
+import { useCanEditTemplates, useDashboardTemplates } from 'entities/dashboard-templates';
 import { UnsavedChangesComponent } from 'shared/ui/configurators-components';
 import { pxToRem } from 'shared/styles';
 
 export const UnsavedChanges: FC = memo(() => {
+  const canEditTemplates = useCanEditTemplates();
   const { loading, selectedTemplate, isUnsaved, cancelUpdateTemplate, serviceUpdateTemplate } = useDashboardTemplates();
 
   const handleCancel = useCallback(() => {
@@ -21,6 +22,8 @@ export const UnsavedChanges: FC = memo(() => {
     });
   }, [selectedTemplate, serviceUpdateTemplate]);
 
+  // Без прав на изменение шаблонов сохранять нечего — плашка не показывается
+  if (!canEditTemplates) return null;
   if (!isUnsaved) return null;
 
   return (
