@@ -2,75 +2,80 @@
 
 ## Дата
 
-28.11.2026 (сессия 63)
+28.11.2026 (сессия 64)
 
 ## Контекст: что сделано в этой сессии
 
-### Этап 63 — Копирование шаблонов-примеров без прав на их редактирование
+### Этап 64 — Окно «Шаблоны» на новом клиенте: список не пустой
 
-Задача владельца: сотрудник с доступом к редактированию дашборда должен уметь **копировать**
-шаблоны-примеры в свой дашборд, но не иметь возможности их **редактировать**.
+Владелец под сотрудником с правом редактирования открыл «Шаблоны» — «там пусто, т.к. аккаунт новый»;
+на `/demo` («Примеры дашбордов») — дашборды компании `korzan.va@mail.ru`, редактировать нельзя.
+Нужно было скопировать пример к себе.
 
-Разбор показал, что бэкенд уже был устроен правильно:
+Что выяснено:
 
-- чтение (`templates/getBunchesUpdated`, `templates/getTemplates`) — без guard'ов;
-- изменение/удаление (`templates/update`, `templates/delete`) — `assertCanEditTemplates`
-  (`models/company/access/assert.ts`): `Owner`, `Super admin`, `Developer`;
-- копирование в дашборд (`dashboard/view/createGroupItems`) — `assertCanEditDashboard`
-  (владелец или участник с `a.f = 'e'`), права на шаблоны не нужны.
+- **Шаблоны в БД есть.** Прод-проект `rhythm-g2d7`, коллекция `templates`: 9 бандлов в
+  `bunchesUpdated`, 3 непустых — `box` на 48 элементов (24 box, 9 text, 9 digitIndicator,
+  4 growthIcon, 1 divider, 1 chart), `box` на 1 элемент и `period`. Публичные эндпоинты
+  `GET /api/templates/getBunchesUpdated` и `POST /api/templates/getTemplates` отдают их любому.
+- **Причина «пусто» — фронтовый баг** в `widgets/dashboard-templates/ui/templates/dialog.tsx`:
+  при открытии вызывался `setInitial(getInitialStateTemplates())`, а там `opened: false` и
+  `bunchesUpdated: undefined`. Окно закрывалось сразу после открытия, а на клиенте с пустым
+  `LocalStorage` бандлы не загружались; у владельца список брался из кеша LS, поэтому проблема
+  не проявлялась.
+- **`/demo` — витрина read-only** (реальные компании с публичным просмотром). Источник копирования —
+  «Шаблоны»: свой дашборд → панель добавления → Templates → выбрать элемент → «1»/«All».
 
-Проблема была в UI: диалог «Шаблоны» не отличался по ролям, сотрудник видел редакторские кнопки
-(403 от сервера) и не понимал, что копирование ему разрешено.
+Сделано:
 
-1. **Хук** `entities/dashboard-templates/model/hooks/use-can-edit-templates` — `SUPER|DEV|OWNER`,
-   фронтовое зеркало `assertCanEditTemplates` (только для UI). `Role` экспортирован из `entities/user`.
-2. **Self-guard** `if (!canEditTemplates) return null`: `widgets/dashboard-templates/model/features/`
-   `delete-btn`, `unsaved`; `features/dashboard-templates/ui/copy-to-template-btn`.
-3. **Новая плашка** `widgets/dashboard-templates/ui/configurator/read-only-note` — объясняет, что
-   примеры общие и как их копировать («1» / «All»).
-4. **`add-to-dashboard-btn`** — проверка `useAccess().isDashboardAccessEdit`; без права на дашборд
-   предупреждение «Нет прав на редактирование дашборда — добавлять элементы нельзя».
-5. **`widgets/view-configurator/ui/control/movement-row`** — `CopyToTemplatesBtn` только при
-   `canEditTemplates` (это путь дашборд → шаблон).
-6. **Тесты:** unit хука; `widgets/dashboard-templates/tests/dashboard-templates.test.tsx`
-   (DeleteBtn у владельца есть / у сотрудника нет, CopyToTemplatesBtn не рендерится); новый
-   `widgets/dashboard-templates/tests/add-to-dashboard-btn.test.tsx`.
-7. **Документация:** `README.dev.md` → «Права на шаблоны (`templates`)»;
-   `.planning/codebase/DASHBOARD-ACCESS.md` → «Права на шаблоны (примеры дашбордов)»;
-   `PLAN.md` этап 63; `.planning/plan-todo.md` (закрытый пункт), `.planning/SESSIONS.md` (сессия 63).
-8. **`VERSION` → `2.62.0`** в двух конфигах, `ASSEMBLY_DATE` — `2026-11-28`.
-9. Гейты: `typecheck` 0, `lint` 0, `format:check` 0, frontend 463 suites / 3228 тестов.
+1. `dialog.tsx` — `setInitial({ ...getInitialStateTemplates(), opened: true, bunchesUpdated })`
+   + комментарий, почему initialState нельзя брать как есть.
+2. Регрессия `widgets/dashboard-templates/tests/templates-dialog-load.test.tsx`: пустой LS + мок
+   `shared/api` → окно не закрывается (`opened === true`), шаблон грузится из БД и рендерится.
+3. Документация: `.planning/codebase/DASHBOARD-ACCESS.md` → «Первое открытие „Шаблонов“ на новом
+   клиенте» + строка в таблице тестов; `README.dev.md` → «Права на шаблоны» (кеш LS не обязателен,
+   `/demo` — витрина); `PLAN.md` этап 64; `SESSIONS.md` сессия 64; `plan-todo.md` закрытый пункт.
+4. `VERSION` → `2.63.0` (оба конфига), `ASSEMBLY_DATE` → `2026-11-28`.
 
 ## Следующие шаги
 
-1. **Выкат в прод (незакрытый пункт 60.6):** прод на `2.58.0`, в git — `2.62.0`.
-   ✅ `firebase deploy --only firestore:rules` сделан **с мака** 28.11.2026 (`already up to date`).
-   Осталось на сервере: `./deploy.sh` (git reset → `npm ci` → сборки → restart systemd), затем
-   проверить, что в проде `2.62.0` и клиенты не получают 409.
-2. После деплоя проверить руками: войти сотрудником с доступом «Редактирование» в дашборд →
-   диалог «Шаблоны» → нет кнопок удаления, есть плашка-объяснение → «1»/«All» вставляют элемент
-   в дашборд сотрудника.
-3. Открытые пункты 🟠: `format:check:all` (~1485 файлов), обрыв цепочки фронтенд-тестов,
-   E2E сохранения профиля компании (`e2e/admin/`).
+1. **Выкат в прод (незакрытый пункт 60.6):** прод на `2.58.0`, в git — `2.63.0`.
+   `firebase deploy --only firestore:rules` уже сделан с мака 28.11.2026 (`already up to date`).
+   На сервере: `./deploy.sh` (git reset → `npm ci` → сборки → restart systemd), затем проверить
+   `VERSION` = `2.63.0` в проде и отсутствие 409 у клиентов.
+2. После деплоя — проверка руками: сотрудник с «Редактированием» дашборда → свой дашборд →
+   Templates → список не пустой (3 шаблона, включая большой пример) → выбрать элемент → «All» →
+   копия появилась в дашборде; кнопок удаления шаблона нет (сессия 63).
+3. Проверить, нужно ли опубликовать в шаблоны второй демо-пример («Светлосерая панель»): сейчас
+   в `templates` один большой пример на 48 элементов. Публикация — только владельцем:
+   открыть демо-дашборд → выбрать корневой box → «копировать в шаблоны» («1»/«All»).
+4. Открытые пункты 🟠: `format:check:all` (~1485 файлов), обрыв цепочки фронтенд-тестов,
+   E2E сохранения профиля компании (`e2e/admin/`), счётчики тестов в документации.
 
 ## Коммит
 
-`feat: копирование шаблонов в свой дашборд без прав на их редактирование`
+`fix: окно «Шаблоны» — шаблоны грузятся на новом клиенте (пустой кеш)`
 
 ## Предупреждения/заметки
 
-- **Шаблоны глобальные, к компании не привязаны.** Менять их может только владелец и
-  привилегированные роли; копировать в дашборд — любой редактор дашборда. Новые кнопки в диалоге
-  «Шаблоны» обязательно гейтить `useCanEditTemplates`, а кнопки копирования — `isDashboardAccessEdit`.
-- Фронтовые гейты — только зеркало; источник истины — бэкенд (403). Не переносить проверку
-  «только на фронт».
-- `npm run format:check:all` **красный** — исторический долг (~1485 файлов), не регресс;
-  гейт сессии — `npm run format:check` (только изменённые файлы).
-- Фронтенд-тесты: полный прогон идёт пятью конфигами; если `npm test` обрывается на первом
-  упавшем конфиге — запускать `npx jest --config ./config/jest/jest.config-<name>.js` по отдельности.
+- **`setInitial` в диалоге «Шаблоны» не должен затирать `opened` и `bunchesUpdated`** — иначе окно
+  закрывается сразу, а на пустом кеше шаблоны не грузятся. Регрессия есть в
+  `templates-dialog-load.test.tsx`.
+- Шаблоны глобальные, к компании не привязаны; менять их может только владелец/Super admin/Developer
+  (`assertCanEditTemplates`), копировать в дашборд — любой редактор дашборда
+  (`assertCanEditDashboard`). Фронтовые гейты — только зеркало, источник истины бэкенд (403).
+- `/demo` намеренно read-only: не расширять права на демо-компании ради копирования.
+- Для проверки прод-БД можно одноразово прогнать локальный скрипт на `firebase-admin` с кредами из
+  `packages/backend/.env` (ключ там с двойным экранированием — нужен `replace(/\\+n/g, '\n')`);
+  скрипт держать в `packages/backend` (иначе не резолвятся `dotenv`/`firebase-admin`) и удалять после.
+- `npm run format:check:all` красный — исторический долг, не регресс; гейт сессии —
+  `npm run format:check` (только изменённые файлы: `.ts/.tsx/.js/.jsx/.json/.scss/.css`).
+- Фронтенд-тесты: `jest.config.js` (unit) собирает все `*.test.ts(x)`, включая smoke-тесты виджетов;
+  конфиги `entities/features/shared/widgets` матчат только `*.test.ts`. Падение первого конфига
+  обрывает цепочку — запускать конфиги по отдельности.
 - `VERSION` синхронно в `packages/frontend/src/app/config/index.ts` и
   `packages/backend/src/app/config/index.ts` (проверяет `config.test.ts`).
-- Firebase Storage в прод НЕ используется — только `firebase deploy --only firestore:rules`.
-- Серверный путь: `/var/www/vtempe/data/rhythm2`; секреты — `/etc/rhythm/`.
-- Коммит делать через `git commit -F /tmp/commit-msg.txt` (бэктики в `-m` ломают zsh).
-- Подробности сессии — `.planning/SESSIONS.md`, живые задачи — `.planning/plan-todo.md`.
+- Серверный путь: `/var/www/vtempe/data/rhythm2`; секреты — `/etc/rhythm/`; Firebase Storage
+  в проде не используется (только `firestore:rules`).
+- Коммит — через `git commit -F /tmp/commit-msg.txt` (бэктики в `-m` ломают zsh).
+- Подробности сессий — `.planning/SESSIONS.md`, живые задачи — `.planning/plan-todo.md`.

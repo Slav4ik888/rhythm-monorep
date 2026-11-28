@@ -9,22 +9,18 @@ import { LS } from 'shared/lib/local-storage';
 import { getInitialState as getInitialStateTemplates, useDashboardTemplates } from 'entities/dashboard-templates';
 import { getBunchesToUpdate } from 'entities/dashboard-view';
 
-
-
 interface Props {
-  hookOpen: UseBase
+  hookOpen: UseBase;
 }
 
 /** Открытое окно с шаблонами */
 const TemplatesDialog: FC<Props> = memo(({ hookOpen }) => {
-  const {
-    bunchesUpdated, setInitial, setOpened, serviceGetTemplates
-  } = useDashboardTemplates();
-
+  const { bunchesUpdated, setInitial, setOpened, serviceGetTemplates } = useDashboardTemplates();
 
   useEffect(() => {
     // Templates
-    if (bunchesUpdated) { // Запускаем после получения данных из DB
+    if (bunchesUpdated) {
+      // Запускаем после получения данных из DB
       const bunchesForLoad = getBunchesToUpdate(bunchesUpdated, LS.getTemplatesBunchesUpdated());
 
       if (bunchesForLoad.length) {
@@ -33,46 +29,46 @@ const TemplatesDialog: FC<Props> = memo(({ hookOpen }) => {
         serviceGetTemplates({
           bunchIds: bunchesForLoad,
         });
-      }
-      else {
+      } else {
         __devLog('TemplatesDialog', 'All template bunches from cache');
       }
     }
-  },
-    [bunchesUpdated, serviceGetTemplates]
-  );
+  }, [bunchesUpdated, serviceGetTemplates]);
 
-
-  useEffect(() => {
-    setInitial(getInitialStateTemplates());
-  },
+  useEffect(
+    () => {
+      // Сбрасываем выбор при открытии окна, но сохраняем opened и bunchesUpdated:
+      // initialStateTemplates содержит opened: false и bunchesUpdated: undefined — с ними
+      // окно закрывалось сразу после открытия, а на клиенте с пустым LocalStorage
+      // («новый» пользователь) шаблоны не загружались вовсе.
+      setInitial({
+        ...getInitialStateTemplates(),
+        opened: true,
+        bunchesUpdated,
+      });
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
+    [],
   );
-
-
 
   const handleClose = useCallback(() => {
     hookOpen.setOpen(false);
     setOpened(false);
-  },
-    [hookOpen, setOpened]
-  );
-
+  }, [hookOpen, setOpened]);
 
   return (
     <DialogInfo
-      title    = 'Шаблоны'
-      maxWidth = {false}
-      hookOpen = {hookOpen}
-      onClose  = {handleClose}
-      sx       = {{ content: { ...f(), minHeight: 'calc(100vh - 126px)', p: 2 } }}
+      title='Шаблоны'
+      maxWidth={false}
+      hookOpen={hookOpen}
+      onClose={handleClose}
+      sx={{ content: { ...f(), minHeight: 'calc(100vh - 126px)', p: 2 } }}
     >
       <TemplatesContainer />
 
       <TemplatesConfigurator />
     </DialogInfo>
-  )
+  );
 });
 
 export default TemplatesDialog;

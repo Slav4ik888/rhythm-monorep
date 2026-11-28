@@ -356,6 +356,28 @@ Zustand-стор (`...state`). `state` включает action-функции с
 - [x] 63.10 Верификация: `typecheck` (0), `lint` (0), `format:check` (0), frontend
       (463 suites / 3228 тестов) — зелёные.
 
+### Этап 64 — Окно «Шаблоны» на новом клиенте: список не пустой
+
+**Задача владельца:** «я под сотрудником с доступом к редактированию, захожу в Шаблоны — там пусто,
+т.к. аккаунт новый. Перехожу в „Примеры дашбордов“, но это аккаунт korzan.va@mail.ru и доступ
+к редактированию закрыт. А мне надо было скопировать шаблон из „Примеры дашбордов“».
+
+**Причина:** шаблоны в БД есть и публичный API их отдаёт (проверено по прод-БД и
+`/api/templates/getBunchesUpdated` + `/api/templates/getTemplates`); пусто было из-за фронтового
+бага: `dialog.tsx` при открытии вызывал `setInitial(getInitialStateTemplates())`, а там
+`opened: false` и `bunchesUpdated: undefined` — окно закрывалось сразу после открытия, а на клиенте
+с пустым `LocalStorage` шаблоны не загружались (у владельца список брался из кеша LS).
+
+- [x] 64.1 `widgets/dashboard-templates/ui/templates/dialog.tsx` — `setInitial` при открытии
+      сохраняет `opened: true` и текущий `bunchesUpdated`; комментарий с причиной.
+- [x] 64.2 Регрессионный тест `widgets/dashboard-templates/tests/templates-dialog-load.test.tsx`:
+      пустой LS + мок API → окно не закрывается, шаблон грузится из БД и рендерится.
+- [x] 64.3 Документация: `README.dev.md`, `.planning/codebase/DASHBOARD-ACCESS.md` — порядок
+      загрузки шаблонов и правило «`setInitial` не затирает `opened`/`bunchesUpdated`».
+- [x] 64.4 `VERSION` → `2.63.0` в ДВУХ конфигах, `ASSEMBLY_DATE` → `2026-11-28`.
+- [x] 64.5 Верификация: `typecheck` (0), `lint` (0), `format:check` (0), frontend unit
+      (250 suites / 1648 тестов) + шаблонные suites (8 / 66) — зелёные.
+
 ---
 
 ## Правила ведения плана

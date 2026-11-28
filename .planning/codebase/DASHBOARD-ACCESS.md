@@ -169,6 +169,23 @@ checkDashboardAccess(company, userEmail, scheme, requiredAccess, dashboardPageId
 (а не правами на шаблоны) и без права редактирования дашборда показывает предупреждение
 «Нет прав на редактирование дашборда — добавлять элементы нельзя».
 
+### Первое открытие «Шаблонов» на новом клиенте
+
+Список шаблонов **не зависит** от `LocalStorage`: кеш `templates` / `templatesBunchesUpdated`
+только ускоряет повторные открытия. Порядок загрузки:
+
+1. `widgets/dashboard-templates/ui/templates` (внутри дашборда при `isDashboardAccessEdit`) →
+   `serviceGetBunchesUpdated` → `GET /api/templates/getBunchesUpdated`;
+2. при открытии окна `ui/templates/dialog.tsx` сравнивает метки с LS (`getBunchesToUpdate`)
+   и грузит устаревшие бандлы → `POST /api/templates/getTemplates`.
+
+Важно: сброс состояния при открытии (`setInitial`) **не должен** затирать `opened` и
+`bunchesUpdated`. В `getInitialStateTemplates()` они пустые (`false` / `undefined`), и если взять
+его как есть, окно закрывается сразу после открытия, а на клиенте с пустым LS шаблоны вообще
+не загружаются (симптом — «в Шаблонах пусто, потому что аккаунт новый»). Поэтому в `dialog.tsx`
+`setInitial` вызывается как `{ ...getInitialStateTemplates(), opened: true, bunchesUpdated }`.
+Регрессия закреплена тестом `templates-dialog-load.test.tsx`.
+
 ### Тесты шаблонных прав
 
 | Файл                                                                                   | Покрытие                                                            |
@@ -176,6 +193,7 @@ checkDashboardAccess(company, userEmail, scheme, requiredAccess, dashboardPageId
 | `entities/dashboard-templates/model/hooks/use-can-edit-templates/tests/…test.ts`       | SUPER/DEV/OWNER → `true`, EMPLOYEE/пустая роль → `false`            |
 | `widgets/dashboard-templates/tests/dashboard-templates.test.tsx`                       | `DeleteBtn` у владельца есть, у сотрудника не рендерится            |
 | `widgets/dashboard-templates/tests/add-to-dashboard-btn.test.tsx`                      | сотрудник с правом на дашборд копирует шаблон; без права — warning  |
+| `widgets/dashboard-templates/tests/templates-dialog-load.test.tsx`                     | пустой LS → окно не закрывается, шаблон грузится из БД и рендерится |
 
 ## Тесты
 
