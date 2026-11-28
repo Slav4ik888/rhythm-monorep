@@ -66,8 +66,10 @@ export {
   getBunchesForLoad,
   getParents,
   getFirstItemInBranchWithGlobalKod,
+  getCopySheetViewItems,
 } from './model/utils';
 export type { ParentsViewItems } from './model/utils';
+export type { CopySheetViewItemsArgs } from './model/utils';
 export { useDashboardViewState, useDashboardViewActions } from './model/hooks';
 export { useDashboardViewStore } from './model/store';
 export type { DashboardViewStore } from './model/store';

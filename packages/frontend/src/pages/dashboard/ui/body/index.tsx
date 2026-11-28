@@ -7,6 +7,7 @@ import { getInitialState as getInitialStateView, useDashboardViewActions } from 
 import { ViewItemConfigurator } from 'widgets/view-configurator';
 import cfg from 'app/config';
 import { DashboardTemplates } from 'widgets/dashboard-templates';
+import { CopyExampleBtn } from 'widgets/demo/copy-example-btn';
 
 export const DashboardBody = memo(() => {
   const { paramsCompanyId } = useCompany();
@@ -30,6 +31,9 @@ export const DashboardBody = memo(() => {
 
   return (
     <DashboardBodyWrapper>
+      {/* На «Примерах дашбордов» — пояснение и копирование примера в свой дашборд */}
+      <CopyExampleBtn />
+
       {isDashboardAccessEdit && (
         <>
           {editMode && <DashboardBodyPanel />}

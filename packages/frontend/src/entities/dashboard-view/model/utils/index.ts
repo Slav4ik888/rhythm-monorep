@@ -5,6 +5,7 @@ export { getBunchesForLoad } from './get-bunches-for-load';
 export { getBunchesToUpdate } from './get-bunches-to-update';
 export { getBunchesWithoutChanges } from './get-bunches-without-changes';
 export * from './get-children';
+export * from './get-copy-sheet-view-items';
 export { getFirstItemInBranchWithGlobalKod } from './get-first-item-in-branch-with-global-kod';
 export * from './get-initial-state';
 export { getKod } from './get-kod';

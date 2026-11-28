@@ -84,9 +84,12 @@ enum CompanyDashboardAccessScheme {
 | `isDashboardAccessView`         | `'v'`            | текущий `dashboardSheetId` | показывать/блокировать дашборд, сайдбар, navbar |
 | `isDashboardAccessEdit`         | `'e'`            | текущий `dashboardSheetId` | режим редактирования                            |
 | `isDashboardAccessViewById(id)` | `'v'`            | переданный `id` вкладки    | сайдбар — скрыть вкладки без доступа            |
+| `isOwnDashboardAccessEdit`      | `'e'`            | `NO_SHEET_ID`              | действия в **своей** компании (`company`), а не в просматриваемой: копирование примера из `/demo` |
 
-Источники данных хука: `paramsCompany` из `useCompany()`, `email` из `useUser()`,
-`dashboardSheetId` из `usePages()`.
+Источники данных хука: `paramsCompany` из `useCompany()` (просматриваемая компания), `email` из
+`useUser()`, `dashboardSheetId` из `usePages()`. Флаг `isOwnDashboardAccessEdit` считается от
+`company` (своя компания) — так действие уходит в собственный дашборд, даже когда пользователь
+смотрит чужой/демо-дашборд.
 
 ## Алгоритм `checkDashboardAccess`
 
@@ -194,6 +197,39 @@ checkDashboardAccess(company, userEmail, scheme, requiredAccess, dashboardPageId
 | `widgets/dashboard-templates/tests/dashboard-templates.test.tsx`                       | `DeleteBtn` у владельца есть, у сотрудника не рендерится            |
 | `widgets/dashboard-templates/tests/add-to-dashboard-btn.test.tsx`                      | сотрудник с правом на дашборд копирует шаблон; без права — warning  |
 | `widgets/dashboard-templates/tests/templates-dialog-load.test.tsx`                     | пустой LS → окно не закрывается, шаблон грузится из БД и рендерится |
+
+### Копирование примера из «Примеров дашбордов» (`/demo` → свой дашборд)
+
+Витрина `/demo` (`DEMO_PAGES` → `demoPecarColor_JlY5D`, `demoPecarLight_sP4kL`) остаётся
+**read-only для всех**, включая владельца демо-компании: там у чужого пользователя только `'v'`,
+а у владельца демо `paramsCompanyId === companyId` — панель копирования не рендерится вовсе.
+Расширять права на демо-компании не нужно: копия уходит в **свою** компанию.
+
+| Шаг | Что происходит | Где |
+| --- | --- | --- |
+| Показ панели | `userId` есть + `isDemoCompanyId(paramsCompanyId)` + `paramsCompanyId !== companyId` | `widgets/demo/copy-example-btn` (рендерится в `pages/dashboard/ui/body`) |
+| Гейт кнопки | `useAccess().isOwnDashboardAccessEdit` — `'e'` на `NO_SHEET_ID` своей `company` | `entities/company/model/hooks/use-access` |
+| Трансформация | весь текущий лист: корни + вложения любой глубины; новые `id`, `parentId` по карте, `sheetId = NO_SHEET_ID`, `bunchId = ''`, `createdAt/lastChange` от пользователя | `entities/dashboard-view/model/utils/get-copy-sheet-view-items` |
+| Запись | пачками по `MAX_COUNT_BUNCH_VIEWITEMS` (100), каждая пачка — свой `bunchId` и `bunchAction: 'create'`, пачки последовательно | `useCreateGroupViewItemsMutation` → `POST /api/dashboard/view/createGroupItems` |
+| Сервер | `assertCanEditDashboard(user, company)` — источник истины; компания в теле — **своя** | `models/dashboard-view/handlers-view/create-group-items` |
+
+UI-состояния панели: loading/disabled на кнопке во время записи; после успеха —
+`setSuccessMessage` + ссылка «Открыть мой дашборд» (`/:ownCompanyId/dashboard`); ошибка API —
+`setWarningMessage` («Не удалось скопировать пример — попробуйте ещё раз»); нет права — текст
+пояснения вместо кнопки; гость — ничего.
+
+Список демо-компаний — `widgets/demo/model/constants` (`DEMO_PAGES`), `isDemoCompanyId()`
+в `widgets/demo/model/utils/is-demo-company-id` выводит id из маршрутов (`route.split('/')[0]`),
+поэтому новый пример достаточно добавить в `DEMO_PAGES`.
+
+Известные ограничения: `order` копируется как в примере (при непустом своём дашборде элементы могут
+наложиться), а ключи Google-данных остаются демо-компании — цифры появятся после настройки своих.
+
+| Тест | Покрытие |
+| ---- | -------- |
+| `entities/dashboard-view/model/utils/get-copy-sheet-view-items/tests/…test.ts` | только нужный лист, вложения 3 уровней, новые `id`, `sheetId`/`bunchId`, отсутствие мутаций, пустой лист |
+| `widgets/demo/copy-example-btn/tests/copy-example-btn.test.tsx` | успешное копирование в свою компанию, нет права → пояснение, своя компания → пусто, гость → пусто, ошибка API |
+| `widgets/demo/model/utils/is-demo-company-id/tests/…test.ts` | список из `DEMO_PAGES`, распознавание демо/обычной компании |
 
 ## Тесты
 

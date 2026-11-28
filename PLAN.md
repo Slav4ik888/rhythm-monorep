@@ -378,6 +378,38 @@ Zustand-стор (`...state`). `state` включает action-функции с
 - [x] 64.5 Верификация: `typecheck` (0), `lint` (0), `format:check` (0), frontend unit
       (250 suites / 1648 тестов) + шаблонные suites (8 / 66) — зелёные.
 
+### Этап 65 — Копирование примера из «Примеров дашбордов» в свой дашборд
+
+**Задача владельца:** «надо сделать чтобы любой у кого есть доступ на редактирование, мог
+скопировать шаблон из „Примеры дашбордов“».
+
+**Разбор:** копировать надо в **свою** компанию, а не в демо — бэкенд
+(`POST /api/dashboard/view/createGroupItems` → `assertCanEditDashboard`) это уже разрешает любому
+редактору дашборда. Значит, работа фронтовая: панель + кнопка на демо-дашборде и фильтр по праву
+`'e'` на собственном дашборде. Права демо-компаний не расширяются — витрина остаётся read-only.
+
+- [x] 65.1 `widgets/demo/model/constants/index.ts` — `DEMO_PAGES` + `DemoPageType` переехали из
+      `pages/demo/model/constants` (нужны и витрине, и кнопке: `pages → widgets` разрешено);
+      импорты в `pages/demo` обновлены, старый файл удалён.
+- [x] 65.2 `widgets/demo/model/utils/is-demo-company-id` — `getDemoCompanyIds()` / `isDemoCompanyId()`
+      из маршрутов `DEMO_PAGES` (единственный источник списка демо-компаний).
+- [x] 65.3 `entities/dashboard-view/model/utils/get-copy-sheet-view-items` — весь лист (корни +
+      вложения любой глубины) → новые `id`, `parentId` по карте, `sheetId` = целевой, `bunchId`
+      пустой, `createdAt/lastChange` от пользователя; экспорт из `entities/dashboard-view`.
+- [x] 65.4 `entities/company/model/hooks/use-access` — флаг `isOwnDashboardAccessEdit` (`'e'` на
+      `NO_SHEET_ID` своей `company`).
+- [x] 65.5 `widgets/demo/copy-example-btn` — пояснение + кнопка «Скопировать в мой дашборд»:
+      loading/disabled, пачки по `MAX_COUNT_BUNCH_VIEWITEMS` последовательно, успех + ссылка
+      «Открыть мой дашборд», warning при ошибке API, пояснение без права, ничего для гостя.
+- [x] 65.6 `pages/dashboard/ui/body/index.tsx` — рендер `<CopyExampleBtn />` над контентом дашборда.
+- [x] 65.7 Тесты: util копирования листа, виджет копирования, `isDemoCompanyId`, обновлён мок
+      `shared/api/hooks` в smoke-тесте страницы дашборда.
+- [x] 65.8 Документация: `README.dev.md` («Копирование примера из „Примеров дашбордов“»),
+      `.planning/codebase/DASHBOARD-ACCESS.md` (флаг `isOwnDashboardAccessEdit` + новый раздел).
+- [x] 65.9 `VERSION` → `2.64.0` в ДВУХ конфигах, `ASSEMBLY_DATE` → `2026-11-28`.
+- [x] 65.10 Верификация: `typecheck` 0, `lint` 0, `format:check` 0, frontend
+      (469 suites / 3250 тестов) — зелёные.
+
 ---
 
 ## Правила ведения плана

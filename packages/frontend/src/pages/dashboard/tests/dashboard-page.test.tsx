@@ -23,9 +23,11 @@ jest.mock('widgets/view-configurator', () => ({ ViewItemConfigurator: () => null
 jest.mock('widgets/dashboard-templates', () => ({ DashboardTemplates: () => null }));
 
 // TanStack Query-хуки требуют QueryClientProvider — изолируем от реальных запросов.
+// useCreateGroupViewItemsMutation нужен виджету копирования примера (widgets/demo/copy-example-btn).
 jest.mock('shared/api/hooks', () => ({
   useGetDashboardDataQuery: jest.fn(),
   useGetBunchesQuery: jest.fn(),
+  useCreateGroupViewItemsMutation: () => ({ mutateAsync: jest.fn() }),
 }));
 
 describe('DashboardPage (smoke)', () => {
