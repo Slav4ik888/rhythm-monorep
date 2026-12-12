@@ -77,4 +77,103 @@ describe('getEntities', () => {
 
     expect(result.startEntities).toEqual({});
   });
+
+  // В реальной таблице «Statistics» у части кодов #periodType не заполнен — раньше такие коды
+  // не попадали ни в одну вкладку и пропадали из выбора кода в настройках элементов.
+  it('не теряет код с пустым #periodType — относит его к типу вкладки', () => {
+    const data = {
+      Лист1: [
+        ['', 'week'],
+        ['', 8],
+        ['#kod', '4-1-1'],
+        ['#periodType', ''],
+        ['#companyType', 'ГСО'],
+        ['#productType', ''],
+        ['#title', 'Производство (факт)'],
+        ['2024-01-01', 100],
+        ['2024-01-08', 120],
+      ],
+    };
+
+    const result = getEntities(data);
+
+    expect(result.startEntities['4-1-1']).toEqual({
+      kod: '4-1-1',
+      periodType: 'week',
+      companyType: 'ГСО',
+      productType: '',
+      title: 'Производство (факт)',
+      data: [100, 120],
+    });
+  });
+
+  it('сравнивает тип периода с типом вкладки без учёта регистра и пробелов', () => {
+    const data = {
+      Лист1: [
+        ['', ' Month '],
+        ['', 8],
+        ['#kod', 'metricA'],
+        ['#periodType', 'month'],
+        ['#companyType', 'ООО'],
+        ['#productType', 'Товар'],
+        ['#title', 'Продажи'],
+        ['2024-01-01', 100],
+      ],
+    };
+
+    const result = getEntities(data);
+
+    expect(result.startEntities.metricA.periodType).toEqual('month');
+    expect(result.startDates).toEqual({ month: [new Date('2024-01-01').getTime()] });
+  });
+
+  it('не теряет код, встречающийся на двух вкладках, и берёт данные первой вкладки', () => {
+    const data = {
+      weekData: [
+        ['', 'week'],
+        ['', 8],
+        ['#kod', '6-5-C'],
+        ['#periodType', ''],
+        ['#companyType', 'ГСО'],
+        ['#productType', ''],
+        ['#title', 'Регистраций по ссылке'],
+        ['2024-01-01', 3],
+      ],
+      monthData: [
+        ['', 'month'],
+        ['', 8],
+        ['#kod', '6-5-C'],
+        ['#periodType', ''],
+        ['#companyType', 'ГСО'],
+        ['#productType', ''],
+        ['#title', 'Регистраций по ссылке'],
+        ['2024-01-01', 0],
+      ],
+    };
+
+    const result = getEntities(data);
+
+    expect(result.startEntities['6-5-C'].periodType).toEqual('week');
+    expect(result.startEntities['6-5-C'].data).toEqual([3]);
+  });
+
+  it('приводит числовой код к строке и убирает пробелы вокруг названия', () => {
+    const data = {
+      Лист1: [
+        ['', 'month'],
+        ['', 8],
+        ['#kod', 5],
+        ['#periodType', 'month'],
+        ['#companyType', 'ООО'],
+        ['#productType', 'Товар'],
+        ['#title', '  Ценность сотрудников  '],
+        ['2024-01-01', 100],
+      ],
+    };
+
+    const result = getEntities(data);
+
+    expect(Object.keys(result.startEntities)).toEqual(['5']);
+    expect(result.startEntities['5'].title).toEqual('Ценность сотрудников');
+  });
 });

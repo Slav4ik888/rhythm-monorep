@@ -1,27 +1,30 @@
-import { FC, memo, useCallback, useState } from 'react';
+// packages/frontend/src/widgets/view-configurator/ui/settings/base-components/select-kod/select-kod/index.tsx
+// Универсальный Select для выбора Кодов в обычных ViewItem и Charts
+
+import { FC, memo, useCallback, useMemo, useState } from 'react';
+import { filterKodsBySearch, useDashboardData } from 'entities/dashboard-data';
 import { SelectByScheme } from '../../../../base-features-components';
-import { useDashboardData } from 'entities/dashboard-data';
 import { SelectKodItem } from '../select-kod-item';
 import { ViewItem } from 'entities/dashboard-view';
 import { SelectKodItemSearchBox } from '../search-box';
 
-
-
 interface Props {
-  scheme       : string
-  selectedItem : ViewItem | undefined
+  scheme: string;
+  selectedItem: ViewItem | undefined;
 }
 
 /** Универсальный Select для выбора Кодов в обычных ViewItem и Charts */
 export const SelectKod: FC<Props> = memo(({ selectedItem, scheme }) => {
   const { kods } = useDashboardData();
-  const [searcheďKods, setSearchedKods] = useState(kods);
+  const [search, setSearch] = useState('');
 
-  const handleSearch = useCallback((value: string) => {
-    setSearchedKods(
-      kods.filter((kod) => kod.title.toLowerCase().includes(value.toLowerCase()))
-    );
-  }, [kods]);
+  // Список считаем из актуальных kods, а не храним в useState: данные из Google Sheets
+  // приходят уже после монтирования, и «замороженный» на первом рендере пустой массив
+  // дальше не обновлялся — в настройках не было видно ни одного кода.
+  const filteredKods = useMemo(() => filterKodsBySearch(kods, search), [kods, search]);
+
+  // Ищем и по коду (4-1-1), и по названию статистики — раньше поиск шёл только по названию
+  const handleSearch = useCallback((value: string) => setSearch(value), []);
 
   const disabled = Boolean(selectedItem?.settings?.fromGlobalKod);
 
@@ -29,11 +32,11 @@ export const SelectKod: FC<Props> = memo(({ selectedItem, scheme }) => {
 
   return (
     <SelectByScheme
-      scheme       = {scheme}
-      array        = {searcheďKods}
-      component    = {SelectKodItem}
-      searchBox    = {SelectKodItemSearchBox}
-      onSearch     = {handleSearch}
+      scheme={scheme}
+      array={filteredKods}
+      component={SelectKodItem}
+      searchBox={SelectKodItemSearchBox}
+      onSearch={handleSearch}
     />
-  )
+  );
 });
