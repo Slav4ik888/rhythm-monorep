@@ -3,8 +3,8 @@
 import { sec } from 'shared/helpers/dates';
 
 const cfg = {
-  VERSION: '2.65.0',
-  ASSEMBLY_DATE: '2026-12-12',
+  VERSION: '2.66.0',
+  ASSEMBLY_DATE: '2026-12-14',
 
   COOKIE_NAME: 'Rhythm',
   DEFAULT_MESSAGE_TIMEOUT: sec(6),

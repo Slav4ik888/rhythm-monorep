@@ -10,12 +10,37 @@ export const api = axios.create({
   },
 });
 
+// Реакция на потерю сессии (401). Обработчик регистрирует слой приложения (app/providers/session-expired),
+// чтобы shared не импортировал entities/app: api-слой только сообщает «сессия недействительна».
+type UnauthorizedHandler = () => void;
+
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+/**
+ * Регистрирует обработчик 401. Возвращает функцию отписки — удобно возвращать её из useEffect.
+ * Повторная регистрация заменяет предыдущий обработчик; null — снять обработчик.
+ */
+export const setUnauthorizedHandler = (handler: UnauthorizedHandler | null): (() => void) => {
+  unauthorizedHandler = handler;
+
+  return () => {
+    if (unauthorizedHandler === handler) unauthorizedHandler = null;
+  };
+};
+
 // Бэкенд (CheckVersionInterceptor) отвечает 409 Conflict с updateRequired, если версия клиента
 // устарела (заголовок X-Client-Version не совпал с версией на сервере). Сбрасываем кэш Service Worker
 // и перезагружаем страницу, чтобы гарантированно подтянулся свежий бандл.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    // 401 — токен недействителен (или пользователь разлогинен в другом месте): отдаём наверх,
+    // приложение показывает постоянное сообщение и уводит на страницу входа.
+    // Гость тоже получает 401 на getAuth — обработчик сам решает, реагировать ли (смотрит auth).
+    if (error?.response?.status === 401) {
+      unauthorizedHandler?.();
+    }
+
     if (error?.response?.status === 409 && error?.response?.data?.updateRequired) {
       const lastReload = Number(sessionStorage.getItem('vcheck-reload') || 0);
       // Защита от зацикливания: не чаще одного reload в 3 секунды

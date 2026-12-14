@@ -2,74 +2,67 @@
 
 ## Дата
 
-12.12.2026 (сессия 66)
+14.12.2026 (сессия 67)
 
 ## Контекст: что сделано в этой сессии
 
-### Этап 66 — Все коды статистик из таблицы видны в «Общих настройках»
+### Этап 67 — Потеря сессии (401): сообщение и возврат на `/login`
 
-Владелец: в режиме редактирования в «Общих настройках» при выборе кода видны не все коды
-статистик из вкладки «Statistics».
+Владелец: при потере сессии (API вернул 401) нужно сразу показать, что сессия истекла, сбросить
+авторизованное состояние и увести на `/login`; после повторного входа — вернуть на прежний экран.
 
-Причина найдена на реальном ответе Google Apps Script (скачан локально, вкладки `weekData` /
-`monthData`): в таблице **70 кодов**, из них **7 с пустым `#periodType`** — `4-1-1`, `4-1-1-C`,
-`4-1-2`, `4-1-2-C`, `5-1`, `6-5-C`, `6-7-C`. `getEntities` в `transform-gs-data` принимал колонку
-только при `#periodType === B1 вкладки`, поэтому эти коды не попадали ни в одну вкладку → в списке
-было 63 из 70.
+Сделано (слоями, зависимость `shared → entities/app` не заведена):
 
-Сделано:
-
-1. `transform-gs-data/index.ts` — `toStr`/`normalizePeriodType`: пустой `#periodType` относится
-   к типу вкладки, сравнение без учёта регистра и пробелов; `#kod`/`#title` через `String().trim()`,
-   `dataRow` через `Number`; код, объявленный на двух вкладках, берётся с первой (не перезаписывается).
-2. `entities/dashboard-data/utils/filter-kods-by-search` — поиск по коду **и** названию,
-   регистр/пробелы не важны, пустой `title` не ломает; экспорт через `utils/index.ts` и
-   `entities/dashboard-data/index.ts` (+ тип `SearchableKod`).
-3. `widgets/view-configurator/ui/settings/base-components/select-kod/select-kod` — список через
-   `useMemo(() => filterKodsBySearch(kods, search))` вместо «замороженного» `useState(kods)`
-   (данные приходят позже монтирования), поиск по коду и названию.
-4. Тесты: `transform-gs-data` (+4 кейса), новый `filter-kods-by-search` (5), новый smoke
-   `widgets/view-configurator/tests/select-kod.test.tsx` (6 кейсов).
-5. Документация: `README.dev.md` → «Формат Google-таблицы (данные дашборда)»; `PLAN.md` этап 66;
-   `SESSIONS.md` сессия 66; `plan-todo.md` (закрыто + выкат в прод → `2.65.0`);
-   `.clinerules/test-policy.md` (счётчики: 472 suites / 3274 теста фронта).
-6. `VERSION` → `2.65.0` (оба конфига), `ASSEMBLY_DATE` → `2026-12-12`.
+1. `entities/ui` — `MessageCode.SESSION_EXPIRED`, `Message.timeout?: number | null`
+   (`null` = закрывает только пользователь), `Message.code`; `set*Message` принимают 2-й аргумент
+   `timeout`; barrel отдаёт `MessageType`/`MessageCode` значениями, `Message` — типом.
+2. `widgets/message-bar/lib/get-auto-hide-duration` — `null → null`, иначе
+   `timeout || cfg.DEFAULT_MESSAGE_TIMEOUT`; сам виджет больше не импортирует `app/config`.
+3. `shared/api/api.ts` — `setUnauthorizedHandler(handler | null): () => void` + ветка
+   `status === 401` в интерсепторе ответа.
+4. `app/providers/session-expired` — `handleSessionExpired` (гость → no-op; иначе `clearUser`,
+   `setCompany({})`, warning с `timeout: null` и кодом, `setReplacePath(pathname+search)`,
+   `navigate('/login', { replace: true })`) и `SessionExpiredHandler` (регистрирует обработчик,
+   снимает сообщение при `auth === true`); смонтирован в `app/index.tsx` рядом с `AppRouter`.
+5. Тесты: `entities/ui/model/store.spec.ts` (+5), `get-auto-hide-duration` (4), `api.test.ts`
+   (+5), `handle-session-expired` (4), `session-expired-handler` (5).
+6. Документация: `README.dev.md` → «Потеря сессии (401): сообщение и переход на `/login»;
+   `PLAN.md` этап 67; `SESSIONS.md` сессия 67; `plan-todo.md`; `.clinerules/test-policy.md`
+   (476 suites / 3305 тестов фронта).
+7. `VERSION` → `2.66.0` (оба конфига), `ASSEMBLY_DATE` → `2026-12-14`.
 
 ## Следующие шаги
 
-1. **Выкат в прод (незакрытый пункт 60.6):** прод на `2.58.0`, в git — `2.65.0`.
-   На сервере: `./deploy.sh` (git reset → `npm ci` → сборки → restart systemd), затем проверить
-   `VERSION` = `2.65.0` в проде и отсутствие 409 у клиентов.
-2. После деплоя — проверка руками: дашборд → «Редактировать» → элемент → «Общие настройки» →
-   список кодов: должны быть все 70, включая `4-1-1`, `4-1-2`, `5-1`, `6-5-C`, `6-7-C`; поиск
-   по номеру кода находит нужный.
-3. Владельцу таблицы: заполнить `#periodType` у всех кодов — тогда привязка к вкладкам перестанет
-   зависеть от фолбэка «тип вкладки по умолчанию».
+1. **Выкат в прод (незакрытый пункт 60.6):** прод на `2.58.0`, в git — `2.66.0`.
+   На сервере: `./deploy.sh`, затем проверить `VERSION` = `2.66.0` и отсутствие 409 у клиентов.
+2. Проверка руками после деплоя: войти → дашборд → удалить cookie сессии (или ждать сутки) →
+   обновить данные → должно появиться «Сессия истекла. Войдите в систему заново.» без таймера
+   и переход на `/login`; после входа — возврат на тот же экран, сообщение исчезает.
+3. Открытый вопрос владельцу: нужно ли сообщение и при **осознанном** выходе кнопкой «Выйти»
+   (сейчас только при 401) — идея лежит в `plan-todo.md` → «Входящие».
 4. Открытые пункты 🟠: `format:check:all` (~1485 файлов), обрыв цепочки фронтенд-тестов
    (`test:unit && …`), E2E сохранения профиля компании (`e2e/admin/`), счётчики тестов в доке.
 
 ## Коммит
 
-`fix: все коды статистик из Google-таблицы видны в «Общих настройках»`
+`feat: сообщение «Сессия истекла» и переход на вход при 401 от API`
 
 ## Предупреждения/заметки
 
-- **`#periodType` больше не обязателен.** Если пусто — код относится к типу вкладки, в которой
-  объявлен. Не возвращать строгое `=== sheetType`: это и было причиной пропажи 7 кодов.
-- **Дубль кода на двух вкладках** решается «первая вкладка побеждает» — результат не зависит от
-  порядка `Object.keys`. При правке `transform-gs-data` сохранить это поведение и тест.
-- **`SelectKod` — общий** для всех элементов дашборда и графиков: правки в нём видны везде
-  (в том числе в конфигураторе шаблонов).
-- Старый баг-паттерн: список в `useState(kods)` «замерзает» на момент монтирования. Данные
-  Google приходят асинхронно — брать `kods` из пропсов в `useMemo`.
-- У части «возвращённых» кодов в таблице владельца нет значений — код выбирается, цифр не будет.
-  Это данные таблицы, а не фронта.
+- **Реакция на 401 — одна на приложение.** `shared/api` только вызывает зарегистрированный
+  обработчик; не импортировать `entities`/`app` в `shared` и не добавлять второй обработчик.
+- **Гость защищён проверкой `auth === false`.** Без неё старт на `/policy`/`/demo` и `getAuth`
+  давали бы сообщение и редирект по кругу. При правках `handleSessionExpired` её сохранять.
+- `timeout: null` — «без автозакрытия», `undefined`/`0` — дефолт `cfg.DEFAULT_MESSAGE_TIMEOUT`.
+  `autoHideDuration={null}` у MUI Snackbar отключает таймер.
+- Сообщение снимается только по коду `MessageCode.SESSION_EXPIRED` (после `auth === true`), обычные
+  сообщения не трогаются.
+- `replacePath` при `/login` не заполняется — иначе после входа вернуло бы на страницу входа.
 - Фронтенд-тесты: `jest.config.js` (unit) собирает `*.test.ts(x)`, конфиги
   `entities/features/shared/widgets` — только `*.test.ts`. Запускать из `packages/frontend`
-  (`cd packages/frontend && npx jest -c config/jest/jest.config.js`), иначе не резолвится
-  `tsconfig.jest.json`. Падение первого конфига обрывает цепочку `test:unit && …`.
+  (`npx jest -c config/jest/jest.config.js <путь>`).
 - `VERSION` синхронно в `packages/frontend/src/app/config/index.ts` и
-  `packages/backend/src/app/config/index.ts` (проверяет `config.test.ts`, читая исходник бэкенда).
+  `packages/backend/src/app/config/index.ts` (проверяет `config.test.ts`).
 - `npm run format:check:all` красный — исторический долг, не регресс; гейт сессии —
   `npm run format:check` (только изменённые файлы).
 - Серверный путь: `/var/www/vtempe/data/rhythm2`; секреты — `/etc/rhythm/`; Firebase Storage

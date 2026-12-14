@@ -31,10 +31,10 @@ interface UIActions {
 
   // Messages
   setMessage: (message: Message) => void;
-  setInfoMessage: (message: string) => void;
-  setSuccessMessage: (message: string) => void;
-  setWarningMessage: (message: string) => void;
-  setErrorMessage: (message: string) => void;
+  setInfoMessage: (message: string, timeout?: number | null) => void;
+  setSuccessMessage: (message: string, timeout?: number | null) => void;
+  setWarningMessage: (message: string, timeout?: number | null) => void;
+  setErrorMessage: (message: string, timeout?: number | null) => void;
   clearMessage: () => void;
 
   // Screens
@@ -77,23 +77,23 @@ export const useUIStore = create<UIStore>((set) => ({
       return { pageLoading: newPageLoading };
     }),
 
-  // Messages
+  // Messages (timeout = null — сообщение закрывает только пользователь, без таймера)
   setMessage: (message) => set({ message }),
-  setInfoMessage: (payload) =>
+  setInfoMessage: (payload, timeout = cfg.DEFAULT_MESSAGE_TIMEOUT) =>
     set({
-      message: { type: MessageType.INFO, message: payload, timeout: cfg.DEFAULT_MESSAGE_TIMEOUT },
+      message: { type: MessageType.INFO, message: payload, timeout },
     }),
-  setSuccessMessage: (payload) =>
+  setSuccessMessage: (payload, timeout = cfg.DEFAULT_MESSAGE_TIMEOUT) =>
     set({
-      message: { type: MessageType.SUCCESS, message: payload, timeout: cfg.DEFAULT_MESSAGE_TIMEOUT },
+      message: { type: MessageType.SUCCESS, message: payload, timeout },
     }),
-  setWarningMessage: (payload) =>
+  setWarningMessage: (payload, timeout = cfg.DEFAULT_MESSAGE_TIMEOUT) =>
     set({
-      message: { type: MessageType.WARNING, message: payload, timeout: cfg.DEFAULT_MESSAGE_TIMEOUT },
+      message: { type: MessageType.WARNING, message: payload, timeout },
     }),
-  setErrorMessage: (payload) =>
+  setErrorMessage: (payload, timeout = cfg.DEFAULT_MESSAGE_TIMEOUT) =>
     set({
-      message: { type: MessageType.ERROR, message: payload, timeout: cfg.DEFAULT_MESSAGE_TIMEOUT },
+      message: { type: MessageType.ERROR, message: payload, timeout },
     }),
   clearMessage: () => set({ message: {} as Message }),
 

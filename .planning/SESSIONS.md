@@ -144,3 +144,26 @@
 - Осталось / заметки: выкат в прод (прод на `2.58.0`, в git — `2.65.0`); у части «возвращённых»
   кодов (`4-1-1`, `4-1-2`) в таблице нет значений — код выбирается, цифр не будет до заполнения
   таблицы; владельцу таблицы стоит заполнить `#periodType` у всех кодов.
+
+## Сессия 67 · 14.12.2026 · Потеря сессии (401): сообщение и возврат на `/login`
+
+- Задача владельца: при потере сессии (API вернул 401) показывать сообщение о том, что сессия
+  истекла, сбрасывать авторизованное состояние и возвращать пользователя на страницу входа;
+  после повторного входа — возвращать его туда, где он работал.
+- Сделано: `entities/ui` — `MessageCode.SESSION_EXPIRED`, `Message.timeout?: number | null`
+  (`null` = закрывает только пользователь), `Message.code`, сеттеры принимают `timeout`;
+  `widgets/message-bar` — `lib/get-auto-hide-duration` (передаёт `null` в `autoHideDuration` MUI,
+  виджет больше не тянет `app/config`); `shared/api/api.ts` — `setUnauthorizedHandler` + ветка
+  `status === 401` в интерсепторе ответа (зависимость `shared → entities/app` не заведена);
+  `app/providers/session-expired` — `handleSessionExpired` (для гостя no-op, иначе `clearUser`,
+  `setCompany({})`, warning с `timeout: null`, `replacePath`, `navigate('/login', { replace: true })`)
+  и `SessionExpiredHandler` (регистрация обработчика, снятие сообщения при `auth === true`),
+  смонтирован в `app/index.tsx` рядом с `AppRouter`.
+- Тесты: `entities/ui/model/store.spec.ts` (+5), `widgets/message-bar/tests/get-auto-hide-duration` (4),
+  `shared/api/api.test.ts` (+5, describe «обработка 401»), `handle-session-expired` (4),
+  `session-expired-handler` (5). Фронтенд: 476 suites / 3305 тестов.
+- Документация: `README.dev.md` → «Потеря сессии (401): сообщение и переход на `/login`»;
+  `.clinerules/test-policy.md` (счётчики фронтенда); `PLAN.md` этап 67; `.planning/plan-todo.md`.
+- Коммит: `feat: сообщение «Сессия истекла» и переход на вход при 401 от API`
+- Осталось / заметки: осознанный выход кнопкой «Выйти» сообщения по-прежнему не показывает (вопрос
+  владельцу); выкат в прод (прод на `2.58.0`, в git — `2.66.0`).

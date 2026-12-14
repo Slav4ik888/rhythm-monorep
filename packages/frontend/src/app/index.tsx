@@ -1,12 +1,11 @@
 import { FC, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AppRouter } from './providers/routes';
+import { SessionExpiredHandler } from './providers/session-expired';
 import { useUser } from 'entities/user';
 import { screenResizeListener, useUI } from 'entities/ui';
 import './styles/index.scss';
 import { useInitialEffect } from 'shared/lib/hooks';
-
-
 
 export const App: FC = () => {
   const { auth, serviceGetAuth } = useUser();
@@ -32,8 +31,11 @@ export const App: FC = () => {
     }
   }, [auth, replacePath, setReplacePath, navigate]);
 
-
   return (
-    <AppRouter />
+    <>
+      {/* Реакция на 401: сброс сессии + постоянное сообщение + переход на /login */}
+      <SessionExpiredHandler />
+      <AppRouter />
+    </>
   );
 };

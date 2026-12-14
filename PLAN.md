@@ -445,6 +445,33 @@ Zustand-стор (`...state`). `state` включает action-функции с
 
 ---
 
+### Этап 67 — Потеря сессии (401): сообщение и возврат на `/login`
+
+**Задача владельца:** при потере сессии (API вернул 401) пользователь должен сразу увидеть
+сообщение о том, что сессия истекла, а не продолжать работу на «пустом» экране; после повторного
+входа — вернуться туда, где он работал.
+
+- [x] 67.1 `entities/ui`: `MessageCode` (`SESSION_EXPIRED`), `Message.timeout?: number | null`
+      (`null` — без автозакрытия), `Message.code`; сеттеры `set*Message` принимают второй аргумент
+      `timeout`; barrel экспортирует `MessageType`/`MessageCode` значениями, `Message` — типом.
+- [x] 67.2 `widgets/message-bar`: `lib/get-auto-hide-duration` (`null → null`, иначе
+      `timeout || cfg.DEFAULT_MESSAGE_TIMEOUT`), виджет больше не импортирует `app/config`.
+- [x] 67.3 `shared/api/api.ts`: `setUnauthorizedHandler(handler | null): () => void` + ветка
+      `status === 401` в интерсепторе ответа (зависимость `shared → entities/app` не появилась).
+- [x] 67.4 `app/providers/session-expired`: `handleSessionExpired` (no-op для гостя, иначе
+      `clearUser` + `setCompany({})` + warning с `timeout: null` и кодом + `replacePath` +
+      `navigate('/login', { replace: true })`), `SessionExpiredHandler` (регистрация обработчика,
+      снятие сообщения при `auth === true`), монтирование в `app/index.tsx`.
+- [x] 67.5 Тесты: `store.spec.ts` (+5), `get-auto-hide-duration` (4), `api.test.ts`
+      (describe «обработка 401», +5), `handle-session-expired` (4), `session-expired-handler` (5).
+- [x] 67.6 Документация: `README.dev.md` → «Потеря сессии (401): сообщение и переход на `/login`»;
+      `.clinerules/test-policy.md` (счётчики).
+- [x] 67.7 `VERSION` → `2.66.0` в ДВУХ конфигах, `ASSEMBLY_DATE` → `2026-12-14`.
+- [x] 67.8 Верификация: `typecheck` 0, `lint` 0, `format:check` 0, frontend
+      (476 suites / 3305 тестов) — зелёные.
+
+---
+
 ## Правила ведения плана
 
 1. В конце каждой сессии: отметить выполненное `[x]`, обновить `.planning/prompt-for-next.md` (контекст, следующие шаги, коммит), дописать запись в `.planning/SESSIONS.md`, закрыть/завести пункты в `.planning/plan-todo.md`; при изменении кода — поднять `VERSION` в двух файлах синхронно.

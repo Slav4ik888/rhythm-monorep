@@ -1,7 +1,7 @@
 // packages/frontend/src/entities/ui/model/store.spec.ts
 
 import { useUIStore } from './store';
-import { MessageType } from '../types/messages';
+import { MessageCode, MessageType } from '../types/messages';
 
 describe('useUIStore — сообщения (message)', () => {
   beforeEach(() => {
@@ -69,6 +69,43 @@ describe('useUIStore — сообщения (message)', () => {
       const { message } = useUIStore.getState();
 
       expect(message).toEqual(msg);
+    });
+
+    it('сохраняет код и отсутствие таймера (сообщение закрывает только пользователь)', () => {
+      const msg = {
+        type: MessageType.WARNING,
+        message: 'Сессия истекла. Войдите в систему заново.',
+        timeout: null,
+        code: MessageCode.SESSION_EXPIRED,
+      };
+      useUIStore.getState().setMessage(msg);
+      const { message } = useUIStore.getState();
+
+      expect(message).toEqual(msg);
+    });
+  });
+
+  describe('сообщение без автозакрытия (timeout = null)', () => {
+    it('setWarningMessage сохраняет timeout = null', () => {
+      useUIStore.getState().setWarningMessage('Сессия истекла', null);
+      const { message } = useUIStore.getState();
+
+      expect(message.type).toBe(MessageType.WARNING);
+      expect(message.timeout).toBeNull();
+    });
+
+    it('setErrorMessage сохраняет timeout = null', () => {
+      useUIStore.getState().setErrorMessage('Ошибка', null);
+      const { message } = useUIStore.getState();
+
+      expect(message.timeout).toBeNull();
+    });
+
+    it('явный timeout переопределяет дефолт', () => {
+      useUIStore.getState().setInfoMessage('Информация', 1500);
+      const { message } = useUIStore.getState();
+
+      expect(message.timeout).toBe(1500);
     });
   });
 

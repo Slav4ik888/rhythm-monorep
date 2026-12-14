@@ -1,7 +1,7 @@
 // packages/frontend/src/shared/api/api.test.ts
 // Unit-тесты axios-инстанса api и response-interceptor (обработка 409 Conflict + сброс SW/cache)
 
-import { api } from './api';
+import { api, setUnauthorizedHandler } from './api';
 
 // Мокаем axios: создаём самодостаточный mock-instance с перехватчиками.
 // Ссылку на instance получаем через api (это тот же объект, что вернул axios.create).
@@ -120,6 +120,58 @@ describe('api (axios instance)', () => {
       await expect(errorHandler(error)).rejects.toBe(error);
 
       expect(reload).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('обработка 401 (потеря сессии)', () => {
+    afterEach(() => setUnauthorizedHandler(null));
+
+    it('вызывает зарегистрированный обработчик неавторизованности', async () => {
+      const handler = jest.fn();
+      setUnauthorizedHandler(handler);
+      const error = { response: { status: 401, data: {} } };
+
+      await expect(errorHandler(error)).rejects.toBe(error);
+
+      expect(handler).toHaveBeenCalledTimes(1);
+    });
+
+    it('не вызывает обработчик при других статусах', async () => {
+      const handler = jest.fn();
+      setUnauthorizedHandler(handler);
+
+      await expect(errorHandler({ response: { status: 403, data: {} } })).rejects.toBeTruthy();
+
+      expect(handler).not.toHaveBeenCalled();
+    });
+
+    it('не падает, если обработчик не зарегистрирован', async () => {
+      setUnauthorizedHandler(null);
+      const error = { response: { status: 401, data: {} } };
+
+      await expect(errorHandler(error)).rejects.toBe(error);
+    });
+
+    it('после отписки обработчик не вызывается', async () => {
+      const handler = jest.fn();
+      const unsubscribe = setUnauthorizedHandler(handler);
+      unsubscribe();
+
+      await expect(errorHandler({ response: { status: 401, data: {} } })).rejects.toBeTruthy();
+
+      expect(handler).not.toHaveBeenCalled();
+    });
+
+    it('повторная регистрация заменяет предыдущий обработчик', async () => {
+      const first = jest.fn();
+      const second = jest.fn();
+      setUnauthorizedHandler(first);
+      setUnauthorizedHandler(second);
+
+      await expect(errorHandler({ response: { status: 401, data: {} } })).rejects.toBeTruthy();
+
+      expect(first).not.toHaveBeenCalled();
+      expect(second).toHaveBeenCalledTimes(1);
     });
   });
 });

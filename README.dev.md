@@ -454,6 +454,35 @@ partners/{partnerId}
 зафиксировано контрактным тестом `packages/frontend/src/shared/api/features/company/company.test.ts`
 (читает `body.companyData` из исходника NestJS-контроллера).
 
+### Потеря сессии (401): сообщение и переход на `/login`
+
+Бэкенд отвечает `401` из `FirebaseAuthGuard`, когда cookie/токен протух или пользователь
+разлогинился в другом месте. На фронте реакция на 401 — **одна на всё приложение**:
+
+- `shared/api/api.ts` в отклонённом ответе ловит `status === 401` и вызывает обработчик,
+  зарегистрированный слоем приложения (`setUnauthorizedHandler`). `shared` не импортирует
+  `entities`/`app`, поэтому «что делать» знает приложение, а не api-слой;
+- регистрирует обработчик `app/providers/session-expired/ui/session-expired-handler.tsx`
+  (рендерит `null`, монтируется в `app/index.tsx` рядом с `AppRouter`, `useEffect` возвращает
+  отписку);
+- `model/handle-session-expired.ts` → `handleSessionExpired(navigate, fromPath)`:
+  если `auth === false` — **ничего не делает** (гость тоже получает 401 на `getAuth` при старте
+  и на публичных запросах `/policy`, `/demo`); иначе `clearUser()` + `setCompany({})`,
+  сообщение `MessageType.WARNING` «Сессия истекла. Войдите в систему заново.» с
+  `timeout: null` (без автозакрытия) и `code: MessageCode.SESSION_EXPIRED`,
+  `setReplacePath(pathname + search)` (кроме `/login`) и `navigate('/login', { replace: true })`.
+  После повторного входа `App` возвращает пользователя по `replacePath`, а сообщение с кодом
+  `SESSION_EXPIRED` снимается само (`SessionExpiredHandler` следит за `auth`).
+
+Кнопка «Выйти» в меню профиля — **осознанный** выход: `serviceLogout()` → `/`, сообщение
+«Сессия истекла» там не показывается.
+
+`Message.timeout` (`entities/ui/types/messages.ts`): `null` — сообщение закрывает только
+пользователь (`widgets/message-bar/lib/get-auto-hide-duration.ts` возвращает `null`, MUI Snackbar
+не заводит таймер); `undefined`/`0` — дефолт `cfg.DEFAULT_MESSAGE_TIMEOUT`. Сеттеры
+`setInfoMessage/setSuccessMessage/setWarningMessage/setErrorMessage` принимают второй аргумент
+`timeout`.
+
 ---
 
 ## Формат Google-таблицы (данные дашборда)

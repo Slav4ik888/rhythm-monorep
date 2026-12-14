@@ -2,8 +2,8 @@ import { FC, memo, forwardRef, useState, useEffect } from 'react';
 import { useUI } from 'entities/ui';
 import MuiSnackbar from '@mui/material/Snackbar';
 import MuiAlert, { AlertProps } from '@mui/material/Alert';
-import cfg from 'app/config';
 import { getAllObjValue, isNoEmptyFields } from 'shared/helpers/objects';
+import { getAutoHideDuration } from './lib/get-auto-hide-duration';
 
 const Alert = forwardRef<HTMLDivElement, AlertProps>((props, ref) => (
   <MuiAlert elevation={6} ref={ref} variant='filled' {...props} />
@@ -33,7 +33,7 @@ export const MessageBar: FC = memo(() => {
     <MuiSnackbar
       open={isSnack}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      autoHideDuration={message.timeout || cfg.DEFAULT_MESSAGE_TIMEOUT}
+      autoHideDuration={getAutoHideDuration(message.timeout)}
       onClose={handleCloseMessageBar}
       sx={{
         '& .MuiAlert-colorInfo': {
