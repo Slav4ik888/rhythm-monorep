@@ -186,3 +186,26 @@
 - Коммит: `fix: убрана горизонтальная прокрутка в конфигураторе (вкладка Settings графика)`
 - Осталось / заметки: выкат в прод (прод на `2.58.0`, в git — `2.67.0`); новый `InputByScheme` в
   конфигураторе у правого края требует `pr: 2` на контейнере.
+
+## Сессия 69 · 14.12.2026 · Шрифт и размер шрифта для чипа (ChipType) в конфигураторе
+
+- Задача владельца: добавить возможность менять шрифт и размер шрифта у элемента-чипа
+  (`ChipType`) в режиме редактирования (конфигуратор элемента, вкладка Styles, блок «Текст»).
+- Сделано: `entities/dashboard-view/consts/styles.ts` — `arrayFontFamilies` (шрифты из `@font-face`
+  в `app/styles/index.scss` + системные) и экспорт из `entities/dashboard-view`;
+  `ChipContainer` принимает `fontSize`/`fontFamily` (по умолчанию `0.75rem`, шрифт темы),
+  `utils/get-chip-min-height` поднимает минимальную высоту чипа (`fontSize * 1.25`, 12px → 15px);
+  `ItemChip` прокидывает `styles.fontSize`/`styles.fontFamily` через `stylesToSx`;
+  конфигуратор — `ui/styles/text/font-family-row` и `ui/styles/chip-text` (блок «Текст» для чипа),
+  подключены в `ui/styles/index.tsx` для `selectedItem.type === 'chip'`; в `ui/styles/text/index.tsx`
+  заглушка `font-family` заменена на `FontFamilyRow`; бэкенд — `item-styles.ts` и
+  `view-item.dto.ts`: `fontFamily?: string`, `fontSize?: number | string`.
+- Тесты: `get-chip-min-height` (6), `ChipContainer` (4), `ItemChip` (3), `ChipTextBox` +
+  `ViewItemStylesConfigurator` (6). Фронтенд: 481 suites / 3330 тестов; бэкенд (dashboard):
+  8 suites / 22 теста.
+- Документация: `README.dev.md` → «Типографика чипа»; `.clinerules/test-policy.md` (счётчики
+  фронтенда); `PLAN.md` этап 69; `.planning/plan-todo.md`.
+- Коммит: `feat: шрифт и размер шрифта для чипа в конфигураторе (вкладка Styles)`
+- Осталось / заметки: выкат в прод (прод на `2.58.0`, в git — `2.68.0`); коммит сессии 68 ушёл
+  отдельно (`9bcbcb6`), т.к. его изменения были только в индексе; диапазон размера шрифта не
+  ограничивался (поле числовое, как у текстовых элементов).

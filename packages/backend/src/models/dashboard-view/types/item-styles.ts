@@ -63,11 +63,11 @@ export interface ViewItemStyles {
   color?: RgbaString; // rgba(255, 255, 255, 1)
 
   // font
-  fontSize?: string; // In rem
+  fontSize?: number | string; // В px (число) | CSS-значение
+  fontFamily?: string; // Семейство шрифта (Montserrat-Bold | ...)
 
   // fontWeight?: number
   // fontStyle?: string
-  // fontFamily?: string
   // textAlign?: string
   // textDecoration?: string
   // textTransform?: string

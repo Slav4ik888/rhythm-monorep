@@ -33,6 +33,7 @@ export type {
 export {
   arrayBorderStyles,
   arrayFontStyles,
+  arrayFontFamilies,
   arrayFontWeights,
   arrayTextWrap,
   arrayChipLabel,

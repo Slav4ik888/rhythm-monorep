@@ -499,6 +499,35 @@ Zustand-стор (`...state`). `state` включает action-функции с
 
 ---
 
+### Этап 69 — Шрифт и размер шрифта для чипа (ChipType) в конфигураторе
+
+**Задача владельца:** добавить возможность менять шрифт и размер шрифта у элемента-чипа
+(`ChipType`) в режиме редактирования (конфигуратор элемента, вкладка Styles, блок «Текст»).
+
+- [x] 69.1 `entities/dashboard-view/consts/styles.ts` — `arrayFontFamilies` (шрифты из `@font-face`
+      в `app/styles/index.scss` + системные), экспорт из `entities/dashboard-view`.
+- [x] 69.2 `ChipContainer` (`entities/dashboard-view/ui/chip/ui/chip-container`): `SxChipContainer`
+      принимает `fontSize` / `fontFamily`; базовый размер по-прежнему `0.75rem`, `fontFamily`
+      без значения не передаётся; `utils/get-chip-min-height` — минимальная высота чипа
+      `fontSize * 1.25` (12px → 15px).
+- [x] 69.3 `widgets/dashboard-render/render-item-by-type/chip` — прокидывает `styles.fontSize` и
+      `styles.fontFamily` (через `stylesToSx`) в `ChipContainer`.
+- [x] 69.4 Конфигуратор: `ui/styles/text/font-family-row` (выбор шрифта по схеме `styles.fontFamily`),
+      `ui/styles/chip-text` (блок «Текст» для чипа: шрифт + размер), подключён в
+      `ui/styles/index.tsx` для `selectedItem.type === 'chip'`; в `ui/styles/text/index.tsx`
+      заглушка `font-family` заменена на `FontFamilyRow`.
+- [x] 69.5 Бэкенд: `models/dashboard-view/types/item-styles.ts` и `dto/view-item.dto.ts` —
+      `fontFamily?: string`, `fontSize?: number | string`.
+- [x] 69.6 Тесты: `get-chip-min-height` (6), `ChipContainer` (4), `ItemChip` (3),
+      `ChipTextBox` + `ViewItemStylesConfigurator` (6).
+- [x] 69.7 Документация: `README.dev.md` → «Типографика чипа»; `.clinerules/test-policy.md`
+      (счётчики фронтенда).
+- [x] 69.8 `VERSION` → `2.68.0` в ДВУХ конфигах, `ASSEMBLY_DATE` → `2026-12-14`.
+- [x] 69.9 Верификация: `typecheck` 0, `lint` 0, `format:check` 0, frontend
+      (481 suites / 3330 тестов), backend (dashboard: 8 suites / 22 теста) — зелёные.
+
+---
+
 ## Правила ведения плана
 
 1. В конце каждой сессии: отметить выполненное `[x]`, обновить `.planning/prompt-for-next.md` (контекст, следующие шаги, коммит), дописать запись в `.planning/SESSIONS.md`, закрыть/завести пункты в `.planning/plan-todo.md`; при изменении кода — поднять `VERSION` в двух файлах синхронно.

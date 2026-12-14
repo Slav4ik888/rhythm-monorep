@@ -218,6 +218,14 @@ in-memory `Map` для мгновенного синхронного чтени�
   стоит у правого края, обязан резервировать 16px справа (`pr: 2`, как `ConfiguratorSubHeader` /
   `ConfiguratorSubBoxWrapper`) — иначе `scrollWidth` панели становится больше `clientWidth` и
   появляется горизонтальный скролл (сессия 68: вкладка Settings графика, 16px переполнения)
+- **Типографика чипа (`item.type === 'chip'`).** В конфигураторе (вкладка Styles, блок «Текст» для
+  чипа — `widgets/view-configurator/ui/styles/chip-text`) задаются `styles.fontFamily` и
+  `styles.fontSize` (число в px). Список шрифтов — `arrayFontFamilies` из
+  `entities/dashboard-view/consts/styles.ts`: сначала подключённые через `@font-face` в
+  `app/styles/index.scss` (`Montserrat-Regular`, `Montserrat-SemiBold`, `Montserrat-Bold`,
+  `Manropelight`), затем системные. Рендер — `ChipContainer`: `fontSize` по умолчанию `0.75rem`
+  (12px), `fontFamily` при отсутствии не передаётся (остаётся шрифт темы), минимальная высота чипа
+  растёт вместе со шрифтом (`fontSize * 1.25`, при 12px это 15px — `utils/get-chip-min-height`)
 
 ### Backend (Node.js / NestJS + Fastify)
 

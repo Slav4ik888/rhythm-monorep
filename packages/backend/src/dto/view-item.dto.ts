@@ -241,8 +241,11 @@ export class ViewItemStylesDto {
   @ApiPropertyOptional({ description: 'Цвет текста (rgba)' })
   color?: string;
 
-  @ApiPropertyOptional({ description: 'Размер шрифта (rem)' })
-  fontSize?: string;
+  @ApiPropertyOptional({ description: 'Размер шрифта (px)' })
+  fontSize?: number | string;
+
+  @ApiPropertyOptional({ description: 'Шрифт (font-family)' })
+  fontFamily?: string;
 }
 
 /** Элемент дашборда */
