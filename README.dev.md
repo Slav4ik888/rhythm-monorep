@@ -227,6 +227,18 @@ in-memory `Map` для мгновенного синхронного чтени�
   (12px), `fontFamily` при отсутствии не передаётся (остаётся шрифт темы), минимальная высота чипа
   растёт вместе со шрифтом (`fontSize * 1.25`, при 12px это 15px — `utils/get-chip-min-height`)
 
+- **Несохранённые изменения view: `entities` обновляются только иммутабельно.** Бейдж «есть
+  несохранённые изменения» (`widgets/view-configurator/ui/unsaved-changes`) считает разницу
+  `getChanges(newStoredViewItem, entities[selectedId])` (`use-dashboard-view-state` →
+  `changedViewItem`). `newStoredViewItem` — это **эталон, ссылка на исходный объект элемента**
+  (не копия: JSON-клон `cloneObj` теряет `undefined`-поля и даёт ложные срабатывания). Поэтому
+  любые экшены стора `entities/dashboard-view/model/store.ts` (`changeOneStyleField`,
+  `changeOneSettingsField`, `changeOneChartsItem`, `changeOneDatasetsItem`, `setSelectedStyles`)
+  обязаны создавать **новые** объекты `styles`/`settings` (spread), а не менять вложенные поля
+  на месте: мутация меняет и эталон, `getChanges` возвращает `{}`, бейдж не появляется, правки
+  не уходят на сервер и теряются после перезагрузки (сессия 70). Регресс-тесты — `store.test.ts`,
+  блок «изменения элемента видны в getChanges»
+
 ### Backend (Node.js / NestJS + Fastify)
 
 - Все данные от клиента валидируются на бэке (AJV)

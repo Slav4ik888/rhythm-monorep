@@ -6,6 +6,7 @@ import { useDashboardViewStore } from './store';
 import type { StateSchemaDashboardView } from './state-schema';
 import type { ViewItem } from '../types';
 import { LS } from 'shared/lib/local-storage';
+import { getChanges, isNotEmpty } from 'shared/helpers/objects';
 
 // Мокаем LS
 jest.mock('shared/lib/local-storage', () => ({
@@ -549,6 +550,105 @@ describe('dashboardView Zustand store', () => {
       const chart = state.entities['vi-001']?.settings?.charts?.[0] as any;
       expect(chart?.datasets?.label).toBe('new label');
       expect(chart?.datasets?.data).toEqual([1, 2, 3]);
+    });
+  });
+
+  // ============================================================
+  // 21. Регрессия: бейдж «есть несохранённые изменения»
+  // ============================================================
+  describe('изменения элемента видны в getChanges (бейдж «есть несохранённые изменения»)', () => {
+    const selectItem = (item: ViewItem) => {
+      useDashboardViewStore.setState({ entities: { [item.id]: item } });
+      useDashboardViewStore.getState().setSelectedId(item.id);
+    };
+
+    /** То же, что changedViewItem в use-dashboard-view-state */
+    const getChanged = () => {
+      const state = useDashboardViewStore.getState();
+      return getChanges(state.newStoredViewItem, state.entities[state.selectedId]);
+    };
+
+    it('сразу после выбора элемента изменений нет (эталон совпадает с entities)', () => {
+      selectItem(createMockViewItem({ id: 'vi-001', styles: { width: 300, height: 200 } }));
+
+      expect(getChanged()).toEqual({});
+      expect(isNotEmpty(getChanged())).toBe(false);
+    });
+
+    it('changeOneStyleField (width = "100%") попадает в getChanges, эталон не мутирован', () => {
+      selectItem(createMockViewItem({ id: 'vi-001', styles: { width: 300, height: 200 } }));
+
+      useDashboardViewStore.getState().changeOneStyleField({ field: 'width', value: '100%', funcName: 'test' });
+      const state = useDashboardViewStore.getState();
+
+      expect(getChanged()).toEqual({ styles: { width: '100%' } });
+      expect(state.newStoredViewItem?.styles.width).toBe(300);
+      expect(state.entities['vi-001'].styles.width).toBe('100%');
+      expect(state.newStoredViewItem?.styles).not.toBe(state.entities['vi-001'].styles);
+    });
+
+    it(
+      'последовательное изменение width и height (сценарий: скопировали из Демо, изменили размеры) ' +
+        '— оба изменения видны в getChanges',
+      () => {
+        selectItem(createMockViewItem({ id: 'vi-001', styles: { width: 300, height: 200 } }));
+
+        useDashboardViewStore.getState().changeOneStyleField({ field: 'width', value: '100%', funcName: 'test' });
+        useDashboardViewStore.getState().changeOneStyleField({ field: 'height', value: 150, funcName: 'test' });
+
+        expect(getChanged()).toEqual({ styles: { width: '100%', height: 150 } });
+      },
+    );
+
+    it('setSelectedStyles попадает в getChanges', () => {
+      selectItem(createMockViewItem({ id: 'vi-001', styles: { width: 300, height: 200 } }));
+
+      useDashboardViewStore.getState().setSelectedStyles({ width: 999, height: 555 });
+
+      expect(getChanged()).toEqual({ styles: { width: 999, height: 555 } });
+    });
+
+    it('changeOneSettingsField попадает в getChanges, эталон не мутирован', () => {
+      selectItem(createMockViewItem({ id: 'vi-001', type: 'chart', settings: { chipType: 'period' } }));
+
+      useDashboardViewStore.getState().changeOneSettingsField({ field: 'chipType', value: 'company' });
+
+      expect(getChanged()).toEqual({ settings: { chipType: 'company' } });
+      expect(useDashboardViewStore.getState().newStoredViewItem?.settings?.chipType).toBe('period');
+    });
+
+    it('changeOneChartsItem попадает в getChanges', () => {
+      selectItem(
+        createMockViewItem({
+          id: 'vi-001',
+          type: 'chart',
+          settings: { charts: [{ chartType: 'line' }, { chartType: 'bar' }] },
+        }),
+      );
+
+      useDashboardViewStore.getState().changeOneChartsItem({ field: 'chartType' as any, index: 0, value: 'pie' });
+      const changed = getChanged() as any;
+
+      expect(isNotEmpty(changed)).toBe(true);
+      expect(changed.settings?.charts?.[0]?.chartType).toBe('pie');
+    });
+
+    it('changeOneDatasetsItem попадает в getChanges', () => {
+      selectItem(
+        createMockViewItem({
+          id: 'vi-001',
+          type: 'chart',
+          settings: {
+            charts: [{ chartType: 'line', datasets: { label: 'old', data: [1, 2, 3] } }],
+          },
+        }),
+      );
+
+      useDashboardViewStore.getState().changeOneDatasetsItem({ field: 'label' as any, index: 0, value: 'new label' });
+      const changed = getChanged() as any;
+
+      expect(isNotEmpty(changed)).toBe(true);
+      expect(changed.settings?.charts?.[0]?.datasets?.label).toBe('new label');
     });
   });
 });

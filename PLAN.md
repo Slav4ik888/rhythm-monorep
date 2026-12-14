@@ -528,6 +528,34 @@ Zustand-стор (`...state`). `state` включает action-функции с
 
 ---
 
+---
+
+### Этап 70 — Бейдж «есть несохранённые изменения» после копирования из Демо и правки размеров
+
+**Задача владельца:** скопировал элемент (график) из Демо в свой дашборд, подвинул, изменил ширину
+на `100%` и высоту — бейдж «есть несохранённые изменения» не появился, после перезагрузки правки
+пропали.
+
+**Разбор:** экшены стора `entities/dashboard-view/model/store.ts` (`changeOneStyleField`,
+`changeOneSettingsField`, `changeOneChartsItem`, `changeOneDatasetsItem`) меняли `styles`/`settings`
+элемента **на месте**. `newStoredViewItem` (эталон для сравнения) — ссылка на тот же объект элемента,
+поэтому `getChanges(newStoredViewItem, entities[selectedId])` возвращал `{}`: бейдж не загорался,
+`serviceUpdateViewItems` не вызывался, правки не уходили на сервер.
+
+- [x] 70.1 `entities/dashboard-view/model/store.ts` — все `changeOne*` (`styles`, `settings`,
+      `charts`, `datasets`) и `setSelectedStyles` обновляют `entities` иммутабельно (новые объекты
+      через spread); эталон `newStoredViewItem` намеренно остаётся ссылкой на исходный элемент.
+- [x] 70.2 `entities/dashboard-view/model/store.test.ts` — блок «изменения элемента видны в
+      getChanges» (7 тестов): пустой diff сразу после выбора; `changeOneStyleField` (width, затем
+      height — сценарий владельца), `setSelectedStyles`, `changeOneSettingsField`, `changeOneChartsItem`,
+      `changeOneDatasetsItem` дают непустой diff; эталон не мутирован.
+- [x] 70.3 Документация: `README.dev.md` → «Несохранённые изменения view: `entities` обновляются
+      только иммутабельно» (соглашения фронтенда).
+- [x] 70.4 `VERSION` → `2.69.0` в ДВУХ конфигах, `ASSEMBLY_DATE` → `2026-12-14`.
+- [x] 70.5 Верификация: `typecheck` 0, `lint` 0, `format:check` 0, frontend (все конфиги) — зелёные.
+
+---
+
 ## Правила ведения плана
 
 1. В конце каждой сессии: отметить выполненное `[x]`, обновить `.planning/prompt-for-next.md` (контекст, следующие шаги, коммит), дописать запись в `.planning/SESSIONS.md`, закрыть/завести пункты в `.planning/plan-todo.md`; при изменении кода — поднять `VERSION` в двух файлах синхронно.

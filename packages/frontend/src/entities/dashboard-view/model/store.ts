@@ -159,6 +159,8 @@ export const useDashboardViewStore = create<DashboardViewStore>((set, get) => ({
       newSelectedId: '',
       bright: false,
       prevStoredViewItem: state.newStoredViewItem,
+      // Эталон — исходный объект элемента: changeOne* обновляют entities иммутабельно,
+      // поэтому эталон не меняется и getChanges(newStoredViewItem, entities[selectedId]) видит правки
       newStoredViewItem: state.entities[id] || {},
     })),
 
@@ -230,16 +232,22 @@ export const useDashboardViewStore = create<DashboardViewStore>((set, get) => ({
   changeOneStyleField: ({ field, value }) =>
     set((state) => {
       const selectedEntity = state.entities[state.selectedId];
-      if (selectedEntity) {
-        if (!selectedEntity.styles) {
-          selectedEntity.styles = {};
-        }
-        (selectedEntity.styles as Record<string, string | number>)[field] = value;
-        return {
-          entities: { ...state.entities, [state.selectedId]: { ...selectedEntity } },
-        };
-      }
-      return {};
+      if (!selectedEntity) return {};
+
+      return {
+        entities: {
+          ...state.entities,
+          [state.selectedId]: {
+            ...selectedEntity,
+            // Новый объект styles: мутация «на месте» не меняла эталон newStoredViewItem,
+            // из-за чего getChanges не находил изменений и не показывался бейдж «не сохранено»
+            styles: {
+              ...(selectedEntity.styles || {}),
+              [field]: value,
+            } as ViewItemStyles,
+          },
+        },
+      };
     }),
 
   setSelectedStyles: (styles) =>
@@ -261,48 +269,65 @@ export const useDashboardViewStore = create<DashboardViewStore>((set, get) => ({
   changeOneSettingsField: ({ field, value }) =>
     set((state) => {
       const { selectedId } = state;
-      if (state.entities[selectedId]) {
-        const entity = { ...state.entities[selectedId] };
-        if (!entity.settings) entity.settings = {};
-        (entity.settings as Record<string, unknown>)[field as string] = value;
-        return {
-          entities: { ...state.entities, [selectedId]: entity },
-        };
-      }
-      return {};
+      const selectedItem = state.entities[selectedId];
+      if (!selectedItem) return {};
+
+      return {
+        entities: {
+          ...state.entities,
+          [selectedId]: {
+            ...selectedItem,
+            // Новый объект settings: чтобы getChanges видел изменение (см. changeOneStyleField)
+            settings: {
+              ...(selectedItem.settings || {}),
+              [field as string]: value,
+            },
+          },
+        },
+      };
     }),
 
   changeOneChartsItem: ({ field, index, value }) =>
     set((state) => {
       const { selectedId } = state;
       const selectedItem = state.entities[selectedId];
-      if (selectedItem) {
-        const entity = { ...selectedItem };
-        if (!entity.settings) entity.settings = {};
-        entity.settings.charts = updateChartsItem(selectedItem, index || 0, field as any, value);
-        return {
-          entities: { ...state.entities, [selectedId]: entity },
-        };
-      }
-      return {};
+      if (!selectedItem) return {};
+
+      return {
+        entities: {
+          ...state.entities,
+          [selectedId]: {
+            ...selectedItem,
+            settings: {
+              ...(selectedItem.settings || {}),
+              charts: updateChartsItem(selectedItem, index || 0, field as any, value),
+            },
+          },
+        },
+      };
     }),
 
   changeOneDatasetsItem: ({ field, index, value }) =>
     set((state) => {
       const { selectedId } = state;
       const selectedItem = state.entities[selectedId];
-      const datasets = cloneObj(selectedItem?.settings?.charts?.[index || 0]?.datasets || {}) as any;
+      if (!selectedItem) return {};
+
+      const datasets = cloneObj(selectedItem.settings?.charts?.[index || 0]?.datasets || {}) as any;
       (datasets as Record<string, unknown>)[field as string] = value;
 
-      if (selectedItem) {
-        const entity = { ...selectedItem };
-        if (!entity.settings) entity.settings = {};
-        entity.settings.charts = updateChartsItem(selectedItem, index || 0, 'datasets' as any, datasets);
-        return {
-          entities: { ...state.entities, [selectedId]: entity },
-        };
-      }
-      return {};
+      return {
+        entities: {
+          ...state.entities,
+          [selectedId]: {
+            ...selectedItem,
+            settings: {
+              ...(selectedItem.settings || {}),
+              charts: updateChartsItem(selectedItem, index || 0, 'datasets' as any, datasets),
+            },
+          },
+        },
+      };
     }),
 
   // ----------------------------------------------------------
