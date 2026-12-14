@@ -67,6 +67,8 @@
   (в фоне, лог в файл).
 - `VERSION` синхронно в `packages/frontend/src/app/config/index.ts` и
   `packages/backend/src/app/config/index.ts` (проверяет `config.test.ts`).
+- **Деплой одной командой:** `ssh root@thm.su 'bash /var/www/vtempe/data/rhythm2/deploy.sh'` —
+  кавычки обязательны, иначе локальная оболочка раскроет `&&` и `deploy.sh` запустится на маке.
 - Серверный путь: `/var/www/vtempe/data/rhythm2`; секреты — `/etc/rhythm/`; Firebase Storage
   в проде не используется (только `firestore:rules`).
 - Коммит — через `git commit -F /tmp/commit-msg.txt` (бэктики в `-m` ломают zsh).
