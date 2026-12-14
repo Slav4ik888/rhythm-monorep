@@ -212,6 +212,12 @@ in-memory `Map` для мгновенного синхронного чтени�
 - Адаптивность: mobile-first
 - Lazy loading: страницы (React.lazy + Suspense), компоненты (React.lazy), изображения (loading="lazy")
 - SVG как React-компонент: `import Foo from './foo.svg?react'`
+- **Иконка очистки поля вынесена за инпут.** `InputByScheme`
+  (`widgets/view-configurator/ui/base-features-components/by-scheme/input-by-scheme`) рисует
+  `ClearIcon` абсолютно на `right: -16px` от поля. Поэтому контейнер конфигуратора, где такой инпут
+  стоит у правого края, обязан резервировать 16px справа (`pr: 2`, как `ConfiguratorSubHeader` /
+  `ConfiguratorSubBoxWrapper`) — иначе `scrollWidth` панели становится больше `clientWidth` и
+  появляется горизонтальный скролл (сессия 68: вкладка Settings графика, 16px переполнения)
 
 ### Backend (Node.js / NestJS + Fastify)
 
@@ -628,6 +634,12 @@ SMTP_USER=you@mail.com SMTP_PASS=... npm run dev -w packages/backend
   рендерились без «У вас нет доступа», мокай владельца (`mockAuth` с `company.owner === user.email`,
   как в `e2e/admin/dashboard.spec.ts`). Дефолтный `createE2eUser()` (`Employee`) без прав даст
   `isDashboardAccessView: false`. Полная модель подсистемы — `.planning/codebase/DASHBOARD-ACCESS.md`.
+- **Элемент дашборда в E2E** (например, график в конфигураторе): `useGetBunchesQuery` грузит группы
+  только при непустом `company.bunchesUpdated` (`getBunchesForLoad`). Поэтому мокай `getAuth` с
+  `bunchesUpdated: { '<bunchId>': <ms> }` и `POST /api/dashboard/bunch/get` →
+  `{ bunches: { '<bunchId>': { '<itemId>': <ViewItem> } } }`. Кнопка режима редактирования — `MenuIcon`:
+  подпись лежит в `aria-label` обёртки тултипа, а не в имени кнопки
+  (`[aria-label*="режим редактирования"] button`).
 - **Особенность роутинга:** путь из одного сегмента (`/non-existent-page`) ловится роутом `:companyId`
   (страница чужой компании), а не `*` (404). Для 404 используй многосегментный путь.
 - **Запуск:** `npm run test:e2e` (или `npx playwright test`; отдельный проект — `--project=guest|customer|admin`).
@@ -645,7 +657,7 @@ SMTP_USER=you@mail.com SMTP_PASS=... npm run dev -w packages/backend
 | `e2e/guest/pwa.spec.ts`        | PWA: веб-манифест, ссылка на манифест, регистрация Service Worker — 3 теста                                                                                                                                                  |
 | `e2e/pwa/offline.spec.ts`      | PWA на production-сборке: офлайн-рендер главной, дашборда и гостевых страниц (вход/регистрация/политика/404) из SW-кэша + проверка, что запросы обслуживаются из кэша (`expectServedFromCache`) — 6 тестов, отдельный конфиг |
 | `e2e/customer/profile.spec.ts` | Личный кабинет (рендер данных / редирект неавторизованного) — 2 теста                                                                                                                                                        |
-| `e2e/admin/dashboard.spec.ts`  | Профиль компании и дашборд владельца — 2 теста                                                                                                                                                                               |
+| `e2e/admin/dashboard.spec.ts`  | Профиль компании, дашборд владельца и конфигуратор графика (нет горизонтальной прокрутки во вкладках Control / Styles / Settings) — 3 теста                                       |
 
 Примечание про «реальные» сценарии входа/регистрации: фронтенд делегирует аутентификацию бэкенду
 (`/api/auth/*`), поэтому сквозной флоу покрывается моками ответов `page.route()`. Полный сценарий против

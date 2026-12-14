@@ -472,6 +472,33 @@ Zustand-стор (`...state`). `state` включает action-функции с
 
 ---
 
+### Этап 68 — Горизонтальная прокрутка в конфигураторе (вкладка Settings графика)
+
+**Задача владельца:** в панели настроек элемента дашборда (конфигураторе) появился горизонтальный
+скролл ~5px — заметнее всего на вкладке Settings у графика. Прокрутки быть не должно.
+
+**Разбор:** `InputByScheme` рисует иконку очистки (`ClearIcon`) абсолютно на `right: -16px` от поля.
+Контейнеры конфигуратора (`ConfiguratorSubHeader`, `ConfiguratorSubBoxWrapper`) резервируют эти 16px
+через `pr: 2`, а блоки уровня графика (Chart label / Position, Tension, Cutout) лежали прямо в
+панели вкладки — иконка выходила за край контента: `scrollWidth` вкладки Settings был на 16px больше
+`clientWidth` (на экране — прокрутка ~5px после учёта скроллбара).
+
+- [x] 68.1 `widgets/view-configurator/ui/settings/settings-chart/index.tsx` — `ChartLegends`,
+      `ViewItemChartTension`, `ChartCutout` обёрнуты в `Box` с `{ ...f('c'), width: '100%', pr: 2 }`
+      (как `ConfiguratorSubHeader`); строки выровнены по правому краю с полями выше.
+- [x] 68.2 E2E-регресс `e2e/admin/dashboard.spec.ts` — «Во вкладках конфигуратора графика нет
+      горизонтальной прокрутки»: моки `getAuth` (`bunchesUpdated`), `dashboard/bunch/get`,
+      `templates/getBunchesUpdated`, элемент-график, режим редактирования, вкладки Control / Styles /
+      Settings — `scrollWidth - clientWidth === 0`. Проверено: без фикса падает (Settings: 16px).
+- [x] 68.3 Документация: `README.dev.md` → «Иконка очистки поля вынесена за инпут» (соглашения
+      фронтенда) и «Элемент дашборда в E2E» (моки `bunchesUpdated` / `bunch/get`, кнопка режима
+      редактирования); `.clinerules/test-policy.md` (счётчики E2E: 22 → 23 теста).
+- [x] 68.4 `VERSION` → `2.67.0` в ДВУХ конфигах, `ASSEMBLY_DATE` → `2026-12-14`.
+- [x] 68.5 Верификация: `typecheck` 0, `lint` 0, `format:check` 0, `jest.config-widgets`
+      (22 suites / 126 тестов), `playwright --project=admin` (3/3) — зелёные.
+
+---
+
 ## Правила ведения плана
 
 1. В конце каждой сессии: отметить выполненное `[x]`, обновить `.planning/prompt-for-next.md` (контекст, следующие шаги, коммит), дописать запись в `.planning/SESSIONS.md`, закрыть/завести пункты в `.planning/plan-todo.md`; при изменении кода — поднять `VERSION` в двух файлах синхронно.
