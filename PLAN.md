@@ -556,6 +556,36 @@ Zustand-стор (`...state`). `state` включает action-функции с
 
 ---
 
+### Этап 71 — Чекбокс «Не показывать label» для линии тренда в конфигураторе графика
+
+**Задача владельца:** в настройках графика (конфигуратор → вкладка Settings → блок «Линия тренда»)
+добавить чекбокс «Не показывать label», чтобы подпись линии тренда не показывалась в легенде
+(«в списке всех, которые показываются»).
+
+**Допущения:** флаг хранится в `settings.charts[i].trendDataSets.hideLabel`; касается только линии
+тренда; фильтр легенды (`plugins.legend.labels.filter`) строится в коде — функцию нельзя сохранить
+в Firestore; по умолчанию (флага нет) метка тренда показывается, как раньше.
+
+- [x] 71.1 Типы: `entities/charts/types/chart-config.ts` — `ChartConfigDatasets.hideLabel`,
+      `ChartConfigTrendDatasets.hideLabel`, `ChartConfigOptions.plugins.legend.labels.filter`;
+      бэкенд — `models/dashboard-view/types/charts.ts` + `dto/view-item.dto.ts` (`hideLabel?`).
+- [x] 71.2 Рендер: `get-data` и `get-template-data` переносят `trendDataSets.hideLabel` в dataset
+      тренда (`hideLabel`).
+- [x] 71.3 Опции: `chartjs/lib/get-options/get-legend-filter` (фильтр скрывает метку datasets с
+      `hideLabel`) подключён в `getLineOptions` и `getBarOptions`.
+- [x] 71.4 Конфигуратор: `chart-settings/trend/hide-label` (`RowFlagByScheme`, «Hide label») в
+      `chart-list/index.tsx` под заголовком «Линия тренда».
+- [x] 71.5 Тесты: `get-legend-filter` (4), `get-options` (4), конфигуратор `trend-hide-label` (3).
+      Фронтенд: 486 suites / 3363 теста (unit 265/1735, entities 56/439, features 17/55,
+      shared 124/1000, widgets 24/134); бэкенд: 181 suite / 1179 тестов.
+- [x] 71.6 Документация: `README.dev.md` → «Легенда графика и «Не показывать label» линии тренда»;
+      `.clinerules/test-policy.md` (счётчики фронтенда); `PLAN.md` этап 71; `SESSIONS.md`.
+- [x] 71.7 `VERSION` → `2.70.0` в ДВУХ конфигах, `ASSEMBLY_DATE` → `2026-12-18`.
+- [x] 71.8 Верификация: `typecheck` 0, `lint` 0, `format:check` 0; frontend (все 5 конфигов) и
+      backend (181/1179) — зелёные.
+
+---
+
 ## Правила ведения плана
 
 1. В конце каждой сессии: отметить выполненное `[x]`, обновить `.planning/prompt-for-next.md` (контекст, следующие шаги, коммит), дописать запись в `.planning/SESSIONS.md`, закрыть/завести пункты в `.planning/plan-todo.md`; при изменении кода — поднять `VERSION` в двух файлах синхронно.

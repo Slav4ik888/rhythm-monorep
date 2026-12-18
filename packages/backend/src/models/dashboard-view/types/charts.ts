@@ -29,6 +29,7 @@ export interface ChartConfigTrendDatasets {
   data?: number[]; // Данные
   borderColor?: string;
   borderWidth?: number; // Толщика линии
+  hideLabel?: boolean; // Не показывать label линии тренда в легенде графика
 }
 
 export type ChartConfigDatasetsField = keyof ChartConfigDatasets;

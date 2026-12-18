@@ -60,6 +60,9 @@ export class ChartConfigTrendDatasetsDto {
 
   @ApiPropertyOptional({ description: 'Толщина линии' })
   borderWidth?: number;
+
+  @ApiPropertyOptional({ description: 'Не показывать label линии тренда в легенде графика' })
+  hideLabel?: boolean;
 }
 
 /** Настройки графика элемента */

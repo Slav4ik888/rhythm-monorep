@@ -227,6 +227,15 @@ in-memory `Map` для мгновенного синхронного чтени�
   (12px), `fontFamily` при отсутствии не передаётся (остаётся шрифт темы), минимальная высота чипа
   растёт вместе со шрифтом (`fontSize * 1.25`, при 12px это 15px — `utils/get-chip-min-height`)
 
+- **Легенда графика и «Не показывать label» линии тренда.** Общий список меток включает чекбокс
+  «Chart label» (`settings.chartOptions.plugins.legend.display`, `settings-chart/chart-legends`).
+  В блоке «Линия тренда» есть чекбокс «Hide label» (`chart-settings/trend/hide-label`) —
+  он пишет `settings.charts[i].trendDataSets.hideLabel`. `getData` / `getTemplateData`
+  переносят флаг в dataset тренда (`hideLabel`), а `getLineOptions` / `getBarOptions` добавляют
+  в опции `plugins.legend.labels.filter` (`chartjs/lib/get-options/get-legend-filter`).
+  Функцию нельзя сохранить в Firestore, поэтому фильтр строится в коде при каждом рендере
+  и скрывает метку только у datasets с `hideLabel` (сама линия тренда рисуется как прежде).
+
 - **Несохранённые изменения view: `entities` обновляются только иммутабельно.** Бейдж «есть
   несохранённые изменения» (`widgets/view-configurator/ui/unsaved-changes`) считает разницу
   `getChanges(newStoredViewItem, entities[selectedId])` (`use-dashboard-view-state` →

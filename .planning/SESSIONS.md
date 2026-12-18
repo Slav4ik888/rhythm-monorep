@@ -235,3 +235,33 @@
 - Осталось / заметки: выкат в прод (прод на `2.58.0`, в git — `2.69.0`); при добавлении новых
   экшенов стора `dashboard-view` — только иммутабельные обновления `entities`, иначе `getChanges`
   снова перестанет видеть разницу.
+
+## Сессия 71 · 18.12.2026 · Чекбокс «Не показывать label» линии тренда в конфигураторе графика
+
+- Задача владельца: в настройках графика (конфигуратор → вкладка Settings → блок «Линия тренда»)
+  добавить чекбокс «Не показывать label», чтобы подпись линии тренда не показывалась в легенде
+  («в списке всех, которые показываются»).
+- Разбор: линия тренда добавляется в `getData` / `getTemplateData` как отдельный dataset с
+  `label: 'Тренд'`; легенда включается общим чекбоксом «Chart label»
+  (`settings.chartOptions.plugins.legend.display`). Функцию фильтра в Firestore сохранить нельзя,
+  поэтому признак — поле на dataset тренда, а сам фильтр строится в коде опций.
+- Сделано: `ChartConfigDatasets.hideLabel` + `ChartConfigTrendDatasets.hideLabel` +
+  `ChartConfigOptions.plugins.legend.labels.filter` (`entities/charts/types/chart-config.ts`,
+  зеркально в бэкенде — `models/dashboard-view/types/charts.ts`, `dto/view-item.dto.ts`);
+  `getData` / `getTemplateData` переносят `trendDataSets.hideLabel` в dataset тренда;
+  `chartjs/lib/get-options/get-legend-filter` (фильтр скрывает элементы легенды у datasets с
+  `hideLabel`) подключён в `getLineOptions` и `getBarOptions`; конфигуратор —
+  `chart-settings/trend/hide-label` (`RowFlagByScheme`, «Hide label»,
+  схема `settings.charts.[index].trendDataSets.hideLabel`) в `chart-list/index.tsx`.
+- Тесты: `get-legend-filter` (4), `get-options` (4 — фильтр скрывает тренд, `display`/`position`
+  сохраняются), `widgets/view-configurator/tests/trend-hide-label.test.tsx` (3 — чекбокс в блоке
+  «Линия тренда», клик пишет `trendDataSets.hideLabel`). Фронтенд: 486 suites / 3363 теста
+  (unit 265/1735, entities 56/439, features 17/55, shared 124/1000, widgets 24/134); бэкенд:
+  181 suite / 1179 тестов.
+- Документация: `README.dev.md` → «Легенда графика и «Не показывать label» линии тренда»;
+  `.clinerules/test-policy.md` (счётчики); `PLAN.md` этап 71; план сессии в
+  `.planning/archive/current-task-plan-sessions-71.md`.
+- Коммит: `feat: чекбокс «Не показывать label» для линии тренда в конфигураторе графика`
+- Осталось / заметки: выкат в прод (прод на `2.58.0`, в git — `2.70.0`); `chart-config.ts` и
+  `chart-list/index.tsx` причесаны prettier целиком (были с долгом форматирования — иначе
+  `format:check` по изменённым файлам красный).
