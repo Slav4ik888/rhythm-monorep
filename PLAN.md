@@ -586,6 +586,41 @@ Zustand-стор (`...state`). `state` включает action-функции с
 
 ---
 
+### Этап 72 — «Сессия истекла» после холодного старта с протухшей cookie
+
+**Задача владельца:** зашёл на `/osqgNlwk1qf0lyswtMq6/dashboard`, где раньше был залогинен, —
+данных нет, и система **не сообщила**, что сессия закончилась и нужно переподключиться
+(«в том числе если долго не входил»).
+
+**Причина:** cookie сессии Firebase живёт 1 день (`cfg.SESSION_EXP`), поэтому холодный старт идёт
+с протухшей cookie → `getAuth` 401 → `handleSessionExpired` выходил по `auth === false` (как для
+гостя) → `failGetAuth` клал 401 в `userErrors` → `pages/company/ui/index.tsx` выходил по
+`isNotEmpty(userErrors) && !isDashboardAccessView` → `CompanyPage` возвращал `null` (пустой экран).
+
+**Допущения:** публичные маршруты (`/login`, `/signup`, `/policy`, `/demo`) на 401 молчат;
+публичные дашборды (`company.dashboardPublicAccess`) для гостя работают как раньше.
+
+- [x] 72.1 Метка активной сессии в LS: `setSessionActive / getSessionActive / clearSessionActive`
+      (`shared/lib/local-storage/model/helpers.ts`), сохраняется при очистке LS по квоте и в
+      `LS.clearStorage()`; фолбэк-миграция по `userState-<companyId>` с `auth: true`.
+- [x] 72.2 Метка ставится при входе/восстановлении сессии (`entities/user`: `setUser`,
+      `finishGetAuth`) и снимается при осознанном выходе (`features/user`: `serviceLogout`).
+- [x] 72.3 `handleSessionExpired`: реакция при `auth === true` **или** `LS.getSessionActive()`
+      на непубличном маршруте (`isPublicPath`), сообщение + `/login` + `replacePath`.
+- [x] 72.4 Тесты: `handle-session-expired.test.ts` (8), `session-expired-handler.test.tsx` (6),
+      `entities/user/model/store.test.ts` (14), `features/user/model/store.test.ts` (5),
+      `shared/lib/local-storage/model/helpers.test.ts` (6 — новый).
+      Фронтенд: 488 suites / 3388 тестов (unit 266/1750, entities 56/441, features 17/57,
+      shared 125/1006, widgets 24/134); бэкенд: 181 suite / 1179 тестов.
+- [x] 72.5 Документация: `README.dev.md` → «Потеря сессии (401): сообщение и переход на `/login`»
+      (правила реакции + метка `sessionActive`); `.clinerules/test-policy.md` (счётчики);
+      `PLAN.md` этап 72; `SESSIONS.md`.
+- [x] 72.6 `VERSION` → `2.71.0` в ДВУХ конфигах, `ASSEMBLY_DATE` → `2026-12-25`.
+- [x] 72.7 Верификация: `typecheck` 0, `lint` 0, `format:check` 0; frontend (все 5 конфигов) —
+      зелёные.
+
+---
+
 ## Правила ведения плана
 
 1. В конце каждой сессии: отметить выполненное `[x]`, обновить `.planning/prompt-for-next.md` (контекст, следующие шаги, коммит), дописать запись в `.planning/SESSIONS.md`, закрыть/завести пункты в `.planning/plan-todo.md`; при изменении кода — поднять `VERSION` в двух файлах синхронно.

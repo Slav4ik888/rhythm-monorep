@@ -9,13 +9,56 @@ import { StateSchemaUser } from 'entities/user';
 import { isStr } from '../../validators';
 import { ResGetData } from 'shared/types';
 import type { BunchesUpdated } from '../../structures/bunch';
-import { setStorageData, getStorageData } from './main';
+import { setStorageData, getStorageData, PREFIX } from './main';
 import { HeavyStorage } from '../../indexed-db';
 
 /** Auth */
 export const setAcceptedCookie = () => setStorageData('acceptedCookie', { isAccepted: 'true' });
 export const getAcceptedCookie = (): string =>
   getStorageData<{ isAccepted: string }>('acceptedCookie')?.isAccepted || 'false';
+
+const SESSION_ACTIVE_KEY = 'sessionActive';
+
+/**
+ * Есть ли в LS сохранённое состояние пользователя с `auth: true` — фолбэк для устройств,
+ * на которых вход был совершён до появления метки `sessionActive`.
+ */
+const hasStoredAuthUser = (): boolean => {
+  // Префикс берём внутри функции: helpers и main импортируют друг друга,
+  // и на этапе инициализации модулей PREFIX может быть ещё не определён
+  const prefix = `${PREFIX}userState-`;
+
+  return Object.keys(localStorage).some((key) => {
+    if (!key.startsWith(prefix)) return false;
+
+    try {
+      return Boolean(JSON.parse(localStorage.getItem(key) || '')?.auth);
+    } catch {
+      return false;
+    }
+  });
+};
+
+/**
+ * Метка «на этом устройстве была активная сессия, которую не завершали вручную».
+ * Нужна, чтобы отличить потерю сессии после холодного старта (cookie протухла за день —
+ * `cfg.SESSION_EXP`) от гостя, который вообще не входил: после перезагрузки `auth` ещё false,
+ * и без метки 401 от `getAuth` неотличим от гостевого.
+ * Ставится при успешном входе (`entities/user`), снимается при осознанном выходе (`features/user`).
+ *
+ * Миграция: у тех, кто вошёл до появления метки, ключа ещё нет — тогда судим по сохранённому
+ * состоянию пользователя (`userState-<companyId>` с `auth: true`). После осознанного выхода
+ * ключ уже существует (`isActive: false`), поэтому фолбэк не применяется.
+ */
+export const setSessionActive = () => setStorageData(SESSION_ACTIVE_KEY, { isActive: true });
+export const clearSessionActive = () => setStorageData(SESSION_ACTIVE_KEY, { isActive: false });
+export const getSessionActive = (): boolean => {
+  const marked = getStorageData<{ isActive?: boolean }>(SESSION_ACTIVE_KEY);
+
+  if (marked) return Boolean(marked.isActive);
+
+  return hasStoredAuthUser();
+};
 
 // Hints
 export const getHintsDontShowAgain = (): string[] => getStorageData<string[]>('hintsDontShowAgain') || [];

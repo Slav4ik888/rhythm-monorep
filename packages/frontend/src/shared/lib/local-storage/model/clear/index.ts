@@ -7,6 +7,7 @@ export const clearStorage = async () => {
   const cookie = h.getAcceptedCookie();
   const partnerId = h.getPartnerId();
   const hintsDontShowAgain = h.getHintsDontShowAgain();
+  const sessionActive = h.getSessionActive();
 
   // Очищаем localStorage (мелкое UI-состояние/флаги)
   Object.keys(localStorage).forEach((key) => {
@@ -22,6 +23,7 @@ export const clearStorage = async () => {
   if (cookie) h.setAcceptedCookie();
   if (partnerId) h.setPartnerId(partnerId);
   h.setHintsDontShowAgain(hintsDontShowAgain);
+  if (sessionActive) h.setSessionActive();
 
   // window.dispatchEvent(new Event('storageCleared'));
 };

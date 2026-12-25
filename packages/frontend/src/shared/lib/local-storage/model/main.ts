@@ -48,6 +48,7 @@ export const setStorageData = (
       // Сохраняем важное
       const cookie = h.getAcceptedCookie();
       const hintsDontShowAgain = h.getHintsDontShowAgain();
+      const sessionActive = h.getSessionActive();
 
       if (!companyId) {
         localStorage.clear();
@@ -55,6 +56,7 @@ export const setStorageData = (
         // Восстанавливаем важное
         if (cookie) h.setAcceptedCookie();
         h.setHintsDontShowAgain(hintsDontShowAgain);
+        if (sessionActive) h.setSessionActive();
 
         // eslint-disable-next-line no-alert
         if (confirm('Необходимо обновить страницу')) {
@@ -83,6 +85,7 @@ export const setStorageData = (
       h.setTemplates(dashboardTemplates);
       h.setTemplatesBunchesUpdated(dashboardTemplatesBunchesUpdated);
       h.setHintsDontShowAgain(hintsDontShowAgain);
+      if (sessionActive) h.setSessionActive();
     } else {
       console.error('Ошибка LocalStorage:', e);
     }

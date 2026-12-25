@@ -8,6 +8,7 @@ import { useCompanyStore, Company } from 'entities/company';
 import { useUIStore } from 'entities/ui';
 import { userApi } from 'shared/api/features/user/api';
 import { api } from 'shared/api/api';
+import { LS } from 'shared/lib/local-storage';
 
 // --- Типы (перенесены из удалённого Redux-слайса) ---
 
@@ -62,6 +63,9 @@ export const useUserFeaturesStore = create<UserFeaturesStore>((set) => ({
 
       useUserStore.getState().clearUser();
       useCompanyStore.getState().setCompany({} as Company);
+      // Выход осознанный: сессия закрыта, поэтому «Сессия истекла» после холодного старта
+      // на этом устройстве уже не показываем (см. app/providers/session-expired)
+      LS.clearSessionActive();
 
       set({ errors: {}, loading: false });
     } catch (e) {

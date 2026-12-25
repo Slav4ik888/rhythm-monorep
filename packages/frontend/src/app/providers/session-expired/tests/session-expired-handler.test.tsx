@@ -8,6 +8,7 @@ import { setUnauthorizedHandler } from 'shared/api';
 import { MessageCode, MessageType, useUIStore } from 'entities/ui';
 import { useCompanyStore, type Company } from 'entities/company';
 import { useUserStore } from 'entities/user';
+import { LS } from 'shared/lib/local-storage';
 import { SESSION_EXPIRED_MESSAGE } from '../model/handle-session-expired';
 import { SessionExpiredHandler } from '../ui/session-expired-handler';
 
@@ -38,6 +39,7 @@ describe('SessionExpiredHandler', () => {
   beforeEach(() => {
     unsubscribe.mockClear();
     registeredHandler = undefined;
+    localStorage.clear();
 
     (setUnauthorizedHandler as jest.Mock).mockImplementation((handler: (() => void) | null) => {
       registeredHandler = handler ?? undefined;
@@ -95,6 +97,24 @@ describe('SessionExpiredHandler', () => {
 
     expect(getByTestId('location').textContent).toBe('/policy');
     expect(useUIStore.getState().message.message).toBeUndefined();
+  });
+
+  it('холодный старт с протухшей cookie: 401 на дашборде даёт сообщение и переход на /login', () => {
+    LS.setSessionActive(); // устройство уже входило в систему, но auth в памяти ещё false
+    useUserStore.setState({ auth: false, user: {} as never, _isLoaded: false });
+
+    const { getByTestId } = renderHandler('/osqgNlwk1qf0lyswtMq6/dashboard');
+
+    act(() => registeredHandler?.());
+
+    expect(useUIStore.getState().message).toEqual({
+      type: MessageType.WARNING,
+      message: SESSION_EXPIRED_MESSAGE,
+      timeout: null,
+      code: MessageCode.SESSION_EXPIRED,
+    });
+    expect(useUIStore.getState().replacePath).toBe('/osqgNlwk1qf0lyswtMq6/dashboard');
+    expect(getByTestId('location').textContent).toBe('/login');
   });
 
   it('после повторного входа сообщение «Сессия истекла» снимается', () => {

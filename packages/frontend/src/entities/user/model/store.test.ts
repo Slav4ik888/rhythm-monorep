@@ -7,6 +7,7 @@ import { LS } from 'shared/lib/local-storage';
 jest.mock('shared/lib/local-storage', () => ({
   LS: {
     setUserState: jest.fn(),
+    setSessionActive: jest.fn(),
   },
 }));
 
@@ -84,6 +85,12 @@ describe('useUserStore', () => {
         expect.objectContaining({ auth: true }),
       );
     });
+
+    it('ставит метку активной сессии (по ней 401 после холодного старта отличается от гостя)', () => {
+      useUserStore.getState().setUser('company-1', { id: '123' } as any);
+
+      expect((LS as jest.Mocked<typeof LS>).setSessionActive).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('updateUser', () => {
@@ -147,6 +154,12 @@ describe('useUserStore', () => {
         'company-1',
         expect.objectContaining({ auth: true, _isLoaded: true }),
       );
+    });
+
+    it('ставит метку активной сессии при восстановлении сессии по getAuth', () => {
+      useUserStore.getState().finishGetAuth('company-1', { id: '123' } as any);
+
+      expect((LS as jest.Mocked<typeof LS>).setSessionActive).toHaveBeenCalledTimes(1);
     });
   });
 

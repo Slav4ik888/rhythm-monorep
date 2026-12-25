@@ -7,11 +7,15 @@ import { useUserStore } from 'entities/user';
 import { useCompanyStore } from 'entities/company';
 import { useUIStore } from 'entities/ui';
 import type { PartialUser } from 'entities/user';
+import { LS } from 'shared/lib/local-storage';
 
 jest.mock('shared/api/features/user/api', () => ({
   userApi: { update: jest.fn(), logout: jest.fn() },
 }));
 jest.mock('shared/api/api', () => ({ api: {} }));
+jest.mock('shared/lib/local-storage', () => ({
+  LS: { clearSessionActive: jest.fn() },
+}));
 jest.mock('entities/user', () => ({
   useUserStore: { getState: jest.fn() },
 }));
@@ -71,5 +75,22 @@ describe('useUserFeaturesStore', () => {
     expect(userStoreState.clearUser).toHaveBeenCalled();
     expect(companyStoreState.setCompany).toHaveBeenCalledWith({});
     expect(useUserFeaturesStore.getState().loading).toBe(false);
+  });
+
+  it('serviceLogout снимает метку активной сессии — осознанный выход, а не «сессия истекла»', async () => {
+    (userApi.logout as jest.Mock).mockResolvedValue(undefined);
+
+    await useUserFeaturesStore.getState().serviceLogout();
+
+    expect(LS.clearSessionActive).toHaveBeenCalledTimes(1);
+  });
+
+  it('при ошибке выхода метка активной сессии остаётся', async () => {
+    (userApi.logout as jest.Mock).mockRejectedValue({ response: { data: { general: 'Ошибка' } } });
+
+    await useUserFeaturesStore.getState().serviceLogout();
+
+    expect(LS.clearSessionActive).not.toHaveBeenCalled();
+    expect(useUserFeaturesStore.getState().errors).toEqual({ general: 'Ошибка' });
   });
 });

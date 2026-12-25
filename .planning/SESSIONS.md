@@ -265,3 +265,33 @@
 - Осталось / заметки: выкат в прод (прод на `2.58.0`, в git — `2.70.0`); `chart-config.ts` и
   `chart-list/index.tsx` причесаны prettier целиком (были с долгом форматирования — иначе
   `format:check` по изменённым файлам красный).
+
+## Сессия 72 · 25.12.2026 · «Сессия истекла» после холодного старта с протухшей cookie
+
+- Задача владельца: зашёл на `/osqgNlwk1qf0lyswtMq6/dashboard`, где раньше был залогинен, —
+  данных нет, и система не сообщила, что сессия закончилась и нужно переподключиться
+  («в том числе если долго не входил»).
+- Разбор: cookie сессии Firebase живёт 1 день (`cfg.SESSION_EXP`), поэтому холодный старт идёт с
+  протухшей cookie → `getAuth` 401 → `handleSessionExpired` выходил по `auth === false` (как для
+  гостя) → `failGetAuth` клал 401 в `userErrors` → `pages/company/ui/index.tsx` выходил по
+  `isNotEmpty(userErrors) && !isDashboardAccessView` → `CompanyPage` возвращал `null` (пустой экран).
+- Сделано: метка активной сессии в LS (`setSessionActive / getSessionActive / clearSessionActive`,
+  `shared/lib/local-storage/model/helpers.ts`; сохраняется при очистке LS по квоте и в
+  `LS.clearStorage()`; фолбэк-миграция по `userState-<companyId>` с `auth: true`); метка ставится в
+  `entities/user` (`setUser`, `finishGetAuth`) и снимается в `features/user` (`serviceLogout`);
+  `handleSessionExpired` реагирует при `auth === true` **или** при метке на непубличном маршруте
+  (`isPublicPath`: `/login`, `/signup`, `/policy`, `/demo`).
+- Тесты: `handle-session-expired.test.ts` (8), `session-expired-handler.test.tsx` (6),
+  `entities/user/model/store.test.ts` (14), `features/user/model/store.test.ts` (5), новый
+  `shared/lib/local-storage/model/helpers.test.ts` (6). Фронтенд: 488 suites / 3388 тестов
+  (unit 266/1750, entities 56/441, features 17/57, shared 125/1006, widgets 24/134); бэкенд:
+  181 suite / 1179 тестов.
+- Документация: `README.dev.md` → «Потеря сессии (401): сообщение и переход на `/login`»
+  (правила реакции + метка `sessionActive`); `.clinerules/test-policy.md` (счётчики);
+  `PLAN.md` этап 72; план сессии в `.planning/archive/current-task-plan-sessions-72.md`.
+- Коммит: `fix: сообщение «Сессия истекла» и переход на /login после холодного старта с протухшей cookie`
+- Осталось / заметки: выкат в прод (прод на `2.69.0`, в git — `2.71.0`);
+  гость, который никогда не входил (или чистил LS), на приватном дашборде по-прежнему видит пустой
+  экран — пункт в `plan-todo.md`. Метка `sessionActive` = `false` после «Выйти», поэтому
+  осознанный выход сообщения не показывает.
+

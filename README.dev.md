@@ -501,13 +501,31 @@ partners/{partnerId}
   (рендерит `null`, монтируется в `app/index.tsx` рядом с `AppRouter`, `useEffect` возвращает
   отписку);
 - `model/handle-session-expired.ts` → `handleSessionExpired(navigate, fromPath)`:
-  если `auth === false` — **ничего не делает** (гость тоже получает 401 на `getAuth` при старте
-  и на публичных запросах `/policy`, `/demo`); иначе `clearUser()` + `setCompany({})`,
-  сообщение `MessageType.WARNING` «Сессия истекла. Войдите в систему заново.» с
-  `timeout: null` (без автозакрытия) и `code: MessageCode.SESSION_EXPIRED`,
-  `setReplacePath(pathname + search)` (кроме `/login`) и `navigate('/login', { replace: true })`.
-  После повторного входа `App` возвращает пользователя по `replacePath`, а сообщение с кодом
-  `SESSION_EXPIRED` снимается само (`SessionExpiredHandler` следит за `auth`).
+  сообщение и переход на `/login` срабатывают, если сессия потеряна **в памяти** (`auth === true`)
+  или **после перезагрузки**: `auth === false`, но в `localStorage` стоит метка `sessionActive`
+  (устройство уже входило в систему) и маршрут не публичный. Публичные маршруты
+  (`/login`, `/signup`, `/policy`, `/demo` и `/demo/:key` — `isPublicPath`) на 401 молчат:
+  гость смотрит демо и политику, и 401 от `getAuth` для него норма.
+  Действия: `clearUser()` + `setCompany({})`, сообщение `MessageType.WARNING`
+  «Сессия истекла. Войдите в систему заново.» с `timeout: null` (без автозакрытия) и
+  `code: MessageCode.SESSION_EXPIRED`, `setReplacePath(pathname + search)` (кроме `/login`) и
+  `navigate('/login', { replace: true })`. После повторного входа `App` возвращает пользователя
+  по `replacePath`, а сообщение с кодом `SESSION_EXPIRED` снимается само
+  (`SessionExpiredHandler` следит за `auth`).
+
+**Метка `sessionActive`** (`shared/lib/local-storage/model/helpers.ts`):
+`setSessionActive / getSessionActive / clearSessionActive`. Ставится при входе и восстановлении
+сессии (`entities/user/model/store.ts` → `setUser`, `finishGetAuth`), снимается при осознанном
+выходе (`features/user/model/store.ts` → `serviceLogout`) и переживает аварийную очистку LS по
+квоте и `LS.clearStorage()`. Нужна, потому что после холодного старта `auth === false` и гость
+неотличим от пользователя с протухшей cookie: cookie сессии Firebase живёт 1 день
+(`cfg.SESSION_EXP`), поэтому «долго не входил» + закладка на дашборд = 401 на `getAuth` при
+`auth === false`. Без метки такой пользователь получал **пустой экран**: `failGetAuth` кладёт 401
+в `userErrors`, а `pages/company/ui/index.tsx` в начале эффекта выходит по
+`isNotEmpty(userErrors) && !isDashboardAccessView`, не показывая ни данных, ни лендинга доступа.
+Устройства, вошедшие до появления метки (ключа ещё нет), распознаются по сохранённому
+`userState-<companyId>` с `auth: true`. Публичные дашборды (`company.dashboardPublicAccess`)
+открываются гостем как раньше — метки у него нет.
 
 Кнопка «Выйти» в меню профиля — **осознанный** выход: `serviceLogout()` → `/`, сообщение
 «Сессия истекла» там не показывается.

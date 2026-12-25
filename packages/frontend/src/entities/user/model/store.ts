@@ -57,6 +57,9 @@ export const useUserStore = create<UserStore>((set) => ({
         user: creatorUser(user),
       };
       LS.setUserState(companyId, newState);
+      // Метка «сессия на этом устройстве открыта»: по ней 401 после холодного старта
+      // отличается от гостя (см. app/providers/session-expired)
+      LS.setSessionActive();
       return newState;
     }),
 
@@ -88,6 +91,7 @@ export const useUserStore = create<UserStore>((set) => ({
         loading: false,
       };
       LS.setUserState(companyId, newState);
+      LS.setSessionActive();
       return newState;
     }),
 

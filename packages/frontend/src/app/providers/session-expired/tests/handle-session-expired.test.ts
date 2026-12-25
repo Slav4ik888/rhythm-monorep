@@ -5,13 +5,17 @@ import { AppRoutes, RoutePath } from 'app/providers/routes/config/routes';
 import { useCompanyStore, type Company } from 'entities/company';
 import { MessageCode, MessageType, useUIStore } from 'entities/ui';
 import { useUserStore } from 'entities/user';
-import { handleSessionExpired, SESSION_EXPIRED_MESSAGE } from '../model/handle-session-expired';
+import { LS } from 'shared/lib/local-storage';
+import { handleSessionExpired, isPublicPath, SESSION_EXPIRED_MESSAGE } from '../model/handle-session-expired';
+
+const DASHBOARD_PATH = '/osqgNlwk1qf0lyswtMq6/dashboard';
 
 describe('handleSessionExpired', () => {
   const navigate = jest.fn();
 
   beforeEach(() => {
     navigate.mockClear();
+    localStorage.clear();
     useUserStore.setState({ auth: false, user: {} as never, _isLoaded: true });
     useCompanyStore.setState({
       company: {} as Company,
@@ -63,5 +67,56 @@ describe('handleSessionExpired', () => {
     handleSessionExpired(navigate);
 
     expect(useUIStore.getState().replacePath).toBe(`${window.location.pathname}${window.location.search}`);
+  });
+
+  describe('холодный старт с протухшей cookie (auth ещё false, метка сессии в LS есть)', () => {
+    beforeEach(() => {
+      LS.setSessionActive();
+      useUserStore.setState({ auth: false, user: {} as never, _isLoaded: true });
+    });
+
+    it('сообщает о потере сессии и уводит на /login, запоминая путь возврата', () => {
+      handleSessionExpired(navigate, DASHBOARD_PATH);
+
+      expect(useUIStore.getState().message).toEqual({
+        type: MessageType.WARNING,
+        message: SESSION_EXPIRED_MESSAGE,
+        timeout: null,
+        code: MessageCode.SESSION_EXPIRED,
+      });
+      expect(useUIStore.getState().replacePath).toBe(DASHBOARD_PATH);
+      expect(navigate).toHaveBeenCalledWith(RoutePath[AppRoutes.LOGIN], { replace: true });
+    });
+
+    it('на публичных маршрутах (/demo, /policy) молчит — там гость смотрит демо и политику', () => {
+      handleSessionExpired(navigate, '/demo');
+      handleSessionExpired(navigate, '/demo/promo-key');
+      handleSessionExpired(navigate, '/policy?anchor=1');
+      handleSessionExpired(navigate, RoutePath[AppRoutes.LOGIN]);
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(useUIStore.getState().message.message).toBeUndefined();
+      expect(useUIStore.getState().replacePath).toBe('');
+    });
+
+    it('после осознанного выхода (метка снята) молчит на любом маршруте', () => {
+      LS.clearSessionActive();
+
+      handleSessionExpired(navigate, DASHBOARD_PATH);
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(useUIStore.getState().message.message).toBeUndefined();
+    });
+  });
+
+  it('isPublicPath: публичные маршруты отделяются от рабочих', () => {
+    expect(isPublicPath('/demo')).toBe(true);
+    expect(isPublicPath('/demo/abc?x=1')).toBe(true);
+    expect(isPublicPath('/policy')).toBe(true);
+    expect(isPublicPath('/login')).toBe(true);
+    expect(isPublicPath('/signup')).toBe(true);
+    expect(isPublicPath(DASHBOARD_PATH)).toBe(false);
+    expect(isPublicPath('/policy-extra')).toBe(false);
+    expect(isPublicPath('')).toBe(false);
   });
 });

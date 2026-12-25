@@ -163,11 +163,11 @@ npx playwright test --project=admin        # Только админ
 | customer | `e2e/customer/profile.spec.ts` | 2     |
 | admin    | `e2e/admin/dashboard.spec.ts`  | 3     |
 
-**Итого (весь проект):** 181 suites (backend) + 486 suites (frontend) + 6 suites (e2e) = **673 suites**;
-1179 тестов (backend) + 3363 теста (frontend) + 23 теста (e2e) = **4565 тестов**.
+**Итого (весь проект):** 181 suites (backend) + 488 suites (frontend) + 6 suites (e2e) = **675 suites**;
+1179 тестов (backend) + 3388 тестов (frontend) + 23 теста (e2e) = **4590 тестов**.
 
-Разбивка фронтенда (сессия 71): `test:unit` 265/1735 (включая smoke-тесты виджетов `*.test.tsx`),
-`entities` 56/439, `features` 17/55, `shared` 124/1000, `widgets` 24/134.
+Разбивка фронтенда (сессия 72): `test:unit` 266/1750 (включая smoke-тесты виджетов `*.test.tsx`),
+`entities` 56/441, `features` 17/57, `shared` 125/1006, `widgets` 24/134.
 
 **Покрытие фронтенда:** unit/integration — есть; E2E (Playwright) — smoke-тесты (guest/customer/admin) +
 сценарии входа/регистрации (моки `/api/*`), реферальной программы (`?ref=`), PWA (манифест + SW). **Lint:** 0 ошибок.
