@@ -719,7 +719,10 @@ describe('dashboardView Zustand store', () => {
   describe('saveUpdateViewItems', () => {
     it('в кэш пишет серверную метку версии bunch из ответа', async () => {
       (api.patch as jest.Mock).mockResolvedValue({ data: { bunchUpdatedMs: 777 } });
-      (LS.getBunches as jest.Mock).mockReturnValue({});
+      // Обновляемый элемент уже есть в кэше (частичное обновление дописывается к нему)
+      (LS.getBunches as jest.Mock).mockReturnValue({
+        'bunch-1': { 'vi-001': createMockViewItem({ id: 'vi-001', bunchId: 'bunch-1' }) },
+      });
       (LS.getViewBunchesUpdated as jest.Mock).mockReturnValue({});
 
       await useDashboardViewStore.getState().saveUpdateViewItems({

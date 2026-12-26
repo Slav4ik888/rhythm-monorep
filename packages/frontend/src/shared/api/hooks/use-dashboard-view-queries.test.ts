@@ -138,7 +138,9 @@ describe('use-dashboard-view-queries', () => {
 
   describe('useCreateGroupViewItemsMutation', () => {
     it('создаёт группу view-элементов через POST и сразу пишет их в entities и кэш LS', async () => {
-      const payload = { companyId: 'c1', viewItems: [{ id: 'v1' }], bunchUpdatedMs: 1 };
+      // Созданные элементы приходят полными (с type) — их можно писать в кэш
+      const newItem = { id: 'v1', bunchId: 'b1', type: 'box' };
+      const payload = { companyId: 'c1', viewItems: [newItem], bunchUpdatedMs: 1 };
       (api.post as jest.Mock).mockResolvedValue({ data: { bunchUpdatedMs: 777 } });
 
       const { result } = renderHook(() => useCreateGroupViewItemsMutation(), { wrapper: createWrapper() });
@@ -147,12 +149,12 @@ describe('use-dashboard-view-queries', () => {
 
       expect(api.post).toHaveBeenCalledWith('/dashboard/view/createGroupItems', payload);
       // Метка версии bunch — серверная (из ответа), а не клиентская 1
-      expect(getBunchesTimestampsMock).toHaveBeenCalledWith([{ id: 'v1' }], 777);
+      expect(getBunchesTimestampsMock).toHaveBeenCalledWith([newItem], 777);
       expect(LS.setBunches).toHaveBeenCalled();
       expect(LS.setViewBunchesUpdated).toHaveBeenCalledWith('c1', expect.any(Object));
       expect(viewStore.setState).toHaveBeenCalledWith(
         expect.objectContaining({
-          entities: expect.objectContaining({ v1: { id: 'v1' } }),
+          entities: expect.objectContaining({ v1: expect.objectContaining({ id: 'v1' }) }),
           loading: false,
         }),
       );
@@ -175,7 +177,8 @@ describe('use-dashboard-view-queries', () => {
 
   describe('useUpdateViewItemsMutation', () => {
     it('сохраняет изменения через PATCH и обновляет стор', async () => {
-      const payload = { companyId: 'c1', viewItems: [{ id: 'v1' }], bunchUpdatedMs: 1 };
+      // Полный элемент (с type) — пишется в кэш bunches
+      const payload = { companyId: 'c1', viewItems: [{ id: 'v1', bunchId: 'b1', type: 'box' }], bunchUpdatedMs: 1 };
       (api.patch as jest.Mock).mockResolvedValue({ data: {} });
 
       const { result } = renderHook(() => useUpdateViewItemsMutation(), { wrapper: createWrapper() });
