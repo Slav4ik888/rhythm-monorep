@@ -261,6 +261,18 @@ in-memory `Map` для мгновенного синхронного чтени�
   не уходят на сервер и теряются после перезагрузки (сессия 70). Регресс-тесты — `store.test.ts`,
   блок «изменения элемента видны в getChanges»
 
+- **Селект с полем поиска внутри меню (`SelectValue` + `SearchBox`).** Меню MUI при открытии
+  ставит фокус само (`Menu.autoFocus` → `FocusTrap`), а `MenuList` перехватывает одиночные
+  печатные символы своим typeahead-поиском по пунктам (`preventDefault`) — поэтому в поле поиска
+  вводился только первый символ. В `shared/ui/configurators-components/select/index.tsx`:
+  `MenuProps={SearchBox ? { autoFocus: false } : undefined}` (селекты без поиска — прежнее
+  поведение MUI), поле поиска обёрнуто в `Box` с ref-callback (ставит фокус в `input` в момент
+  монтирования меню — в `useEffect` содержимое меню ещё не смонтировано) и `onKeyDown`, который
+  делает `stopPropagation` **только** для печатных одиночных символов без `ctrl/meta/alt`.
+  Гасить все клавиши нельзя: `Escape` обрабатывает корень `Modal` (`useModal.js`), а `ArrowDown` /
+  `Tab` дают навигацию по списку. Тесты: `select/tests/select-value-search.test.tsx`,
+  `widgets/view-configurator/tests/select-kod-search.test.tsx` (сессия 75).
+
 ### Backend (Node.js / NestJS + Fastify)
 
 - Все данные от клиента валидируются на бэке (AJV)

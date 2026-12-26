@@ -704,6 +704,40 @@ Zustand-стор (`...state`). `state` включает action-функции с
 
 ---
 
+### Этап 75 — Поиск кода в конфигураторе вводит только один символ
+
+**Задача владельца:** в конфигураторе (режим редактирования) в выпадающем списке выбора кода
+в поле поиска вводится только первый символ — набрать код целиком нельзя.
+
+**Причина (две, обе внутри MUI-меню):**
+1. `MenuList` перехватывает одиночные печатные символы своим typeahead-поиском по пунктам списка
+   (`preventDefault`) — символ не доходит до поля поиска.
+2. `Menu.autoFocus` (через `FocusTrap`) при открытии уводит фокус из поля поиска на корень меню /
+   первый пункт списка.
+
+**Допущения:** клавиатурная навигация меню сохраняется (`Escape` закрывает меню, `ArrowDown` / `Tab`
+переводят фокус на пункты); селекты без поля поиска работают как раньше (MUI-дефолт `autoFocus`).
+
+- [x] 75.1 `shared/ui/configurators-components/select/index.tsx`: `MenuProps={SearchBox ?
+      { autoFocus: false } : undefined}`; поле поиска обёрнуто в `Box` с ref-callback (фокус в
+      `input` в момент монтирования меню — в `useEffect` содержимое меню ещё не смонтировано) и
+      `onKeyDown`, гасящим `stopPropagation` только для печатных одиночных символов без
+      `ctrl/meta/alt`.
+- [x] 75.2 Тесты: новый `shared/ui/configurators-components/select/tests/select-value-search.test.tsx`
+      (4 — фокус в поиске, многосимвольный ввод доходит до `onSearch`, стрелки/`Escape` работают);
+      новый `widgets/view-configurator/tests/select-kod-search.test.tsx` (5 — связка `SelectKod`:
+      фокус, многосимвольный ввод, поиск по названию, `ArrowDown`, `Escape` закрывает меню).
+      Проверено, что без фикса тесты падают (4 из 9). Фронтенд: 493 suite / 3440 тестов
+      (unit 270/1784, entities 57/456, features 17/57, shared 125/1009, widgets 24/134).
+- [x] 75.3 Документация: `README.dev.md` → «Селект с полем поиска внутри меню (`SelectValue` +
+      `SearchBox`)»; `.clinerules/test-policy.md` (счётчики); `PLAN.md` этап 75; `SESSIONS.md`;
+      план сессии в `.planning/archive/current-task-plan-sessions-75.md`.
+- [x] 75.4 `VERSION` → `2.74.0` в ДВУХ конфигах, `ASSEMBLY_DATE` → `2026-12-26`.
+- [x] 75.5 Верификация: `typecheck` 0, `lint` 0, `format:check` 0; frontend (все 5 конфигов) —
+      зелёные.
+
+---
+
 ## Правила ведения плана
 
 1. В конце каждой сессии: отметить выполненное `[x]`, обновить `.planning/prompt-for-next.md` (контекст, следующие шаги, коммит), дописать запись в `.planning/SESSIONS.md`, закрыть/завести пункты в `.planning/plan-todo.md`; при изменении кода — поднять `VERSION` в двух файлах синхронно.
