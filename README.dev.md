@@ -236,6 +236,19 @@ in-memory `Map` для мгновенного синхронного чтени�
   Функцию нельзя сохранить в Firestore, поэтому фильтр строится в коде при каждом рендере
   и скрывает метку только у datasets с `hideLabel` (сама линия тренда рисуется как прежде).
 
+- **Настройки графика в конфигураторе — по индексу графика, а не по нулевому.** В элементе-графике
+  может быть несколько графиков (`settings.charts[]`), например «График 1 — столбцы», «График 2 —
+  линия». Поэтому в `widgets/view-configurator/ui/settings/settings-chart/chart-list` блок «Точки»
+  (`Point radius`, `Point radius background`) и индивидуальный `Tension` проверяются как
+  `isLine(selectedItem, index)` — по типу **своего** графика; настройки столбцов уже были индексными
+  (`item?.chartType === 'bar'`). `isLine(selectedItem)` без индекса смотрит только `charts[0]`, и при
+  `charts[0] = bar` настройки точки пропадали у линейного графика (сессия 73). Общий (элементный)
+  `Tension` в `settings-chart/index.tsx` показывается по `isAnyLine(selectedItem)` — есть хотя бы один
+  `line` в `charts`. `isPie(selectedItem)` остаётся по нулевому графику: смешанные `pie + line`
+  элементы не поддерживаются рендером (`getDataDoughnut` берёт все datasets). Тесты:
+  `widgets/view-configurator/tests/chart-settings-per-index.test.tsx`,
+  `entities/charts/model/utils/is-line/tests/is-line.test.ts`.
+
 - **Несохранённые изменения view: `entities` обновляются только иммутабельно.** Бейдж «есть
   несохранённые изменения» (`widgets/view-configurator/ui/unsaved-changes`) считает разницу
   `getChanges(newStoredViewItem, entities[selectedId])` (`use-dashboard-view-state` →

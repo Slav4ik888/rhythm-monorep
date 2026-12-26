@@ -295,3 +295,31 @@
   экран — пункт в `plan-todo.md`. Метка `sessionActive` = `false` после «Выйти», поэтому
   осознанный выход сообщения не показывает.
 
+## Сессия 73 · 26.12.2026 · Настройки точки у линейного графика в смешанном элементе (`bar` + `line`)
+
+- Задача владельца: в одном элементе два графика — «График 1» столбцы, «График 2» линия; у
+  «График 2» нет полей «Point radius» и «Point radius background», хотя точки на графике рисуются
+  (чёрные и крупные). Ошибка это или задумано.
+- Разбор: ошибка конфигуратора. `settings-chart/chart-list/index.tsx` решал, показывать ли блок
+  «Точки» и индивидуальный `Tension`, через `isLine(selectedItem)` без индекса — а `isLine` по
+  умолчанию смотрит `charts[0]`. При `charts[0] = bar` настройки точки скрывались у всех графиков
+  элемента (настройки столбцов уже были индексными). Точки видны, потому что рендер
+  `chartjs/lib/get-data` подставляет дефолты `pointRadius: fixPointRadius(dates)` (12 месяцев → 4)
+  и `pointBackgroundColor: 'rgb(1, 1, 1)'`, пока настройка не сохранена.
+- Сделано: `isLine(selectedItem, index)` в блоке «Точки» и у индивидуального `Tension`;
+  новый `isAnyLine(selectedItem)` в `entities/charts/model/utils/is-line` (экспорт через
+  `model/utils` и `entities/charts`), глобальный `ViewItemChartTension` в `settings-chart/index.tsx`
+  показывается по `isAnyLine`.
+- Тесты: новый `widgets/view-configurator/tests/chart-settings-per-index.test.tsx` (7) —
+  `[bar, line]` / `[line, bar]`, индивидуальный и общий `Tension`, запись `pointRadius` и
+  `pointBackgroundColor` в `settings.charts[1].datasets`; `is-line.test.ts` +6 (`isAnyLine`).
+  Фронтенд: 489 suites / 3407 тестов (unit 267/1763, entities 56/447, features 17/57,
+  shared 125/1006, widgets 24/134); бэкенд: 181 suite / 1179 тестов.
+- Документация: `README.dev.md` → «Настройки графика в конфигураторе — по индексу графика»;
+  `.clinerules/test-policy.md` (счётчики); `PLAN.md` этап 73; план сессии в
+  `.planning/archive/current-task-plan-sessions-73.md`.
+- Коммит: `fix: настройки точки (Point radius) у линейного графика в смешанном элементе bar + line`
+- Осталось / заметки: выкат в прод (прод на `2.69.0`, в git — `2.72.0`); `isPie` остаётся по
+  нулевому графику — смешанные `pie + line` не поддерживаются рендером (`getDataDoughnut` берёт все
+  datasets); дефолтный цвет точки `rgb(1, 1, 1)` не меняли.
+

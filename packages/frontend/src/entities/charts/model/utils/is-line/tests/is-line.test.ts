@@ -1,28 +1,21 @@
 import { ViewItem } from 'entities/dashboard-view';
-import { isLine, isNotLine } from '..';
-
-
+import { isAnyLine, isLine, isNotLine } from '..';
 
 describe('Chart Type Checkers', () => {
   const mockLineChartItem = {
     settings: {
-      charts: [
-        { chartType: 'line' },
-        { chartType: 'bar' }
-      ]
-    }
+      charts: [{ chartType: 'line' }, { chartType: 'bar' }],
+    },
   } as ViewItem;
 
   const mockBarChartItem = {
     settings: {
-      charts: [
-        { chartType: 'bar' }
-      ]
-    }
+      charts: [{ chartType: 'bar' }],
+    },
   } as ViewItem;
 
   const mockUndefinedChartsItem = {
-    settings: {}
+    settings: {},
   } as ViewItem;
 
   const mockUndefinedSettingsItem = {} as ViewItem;
@@ -92,12 +85,44 @@ describe('Chart Type Checkers', () => {
         mockBarChartItem,
         mockUndefinedChartsItem,
         mockUndefinedSettingsItem,
-        undefined
+        undefined,
       ];
 
-      testCases.forEach(item => {
+      testCases.forEach((item) => {
         expect(isNotLine(item)).toBe(!isLine(item));
       });
+    });
+  });
+
+  describe('isAnyLine', () => {
+    it('should return true when a line chart is at index 0', () => {
+      expect(isAnyLine(mockLineChartItem)).toBe(true);
+    });
+
+    it('should return false when the only chart is bar', () => {
+      expect(isAnyLine(mockBarChartItem)).toBe(false);
+    });
+
+    it('should return true when a line chart is not the first (bar + line)', () => {
+      const mockBarThenLineItem = {
+        settings: {
+          charts: [{ chartType: 'bar' }, { chartType: 'line' }],
+        },
+      } as ViewItem;
+
+      expect(isAnyLine(mockBarThenLineItem)).toBe(true);
+    });
+
+    it('should return false when charts array is undefined', () => {
+      expect(isAnyLine(mockUndefinedChartsItem)).toBe(false);
+    });
+
+    it('should return false when settings is undefined', () => {
+      expect(isAnyLine(mockUndefinedSettingsItem)).toBe(false);
+    });
+
+    it('should return false when selectedItem is undefined', () => {
+      expect(isAnyLine(undefined)).toBe(false);
     });
   });
 });

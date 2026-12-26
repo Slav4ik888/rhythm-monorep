@@ -22,14 +22,18 @@
       Вариант: при `!auth && _isLoaded && !dashboardPublicAccess` показывать «Войдите в систему»
       (сообщение или ветка заглушки), не ломая публичные дашборды `dashboardPublicAccess` · где:
       `pages/company/ui/index.tsx`
+- [ ] 26.12.2026 · 🟢 · Смешанные элементы `pie + line` в конфигураторе: `isPie(selectedItem)` смотрит
+      нулевой график, `getDataDoughnut` берёт все datasets — настройки/рендер такого элемента не
+      поддержаны (сессия 73 чинила только per-index для `line`/`bar`) · где:
+      `widgets/view-configurator/ui/settings/settings-chart`, `widgets/dashboard-render/render-item-by-type/chart`
 
 ## 🔴 Срочно
 
-- [ ] **Выкат в прод** (пункт 60.6 `PLAN.md`): прод на `2.69.0`, в git — `2.71.0`.
+- [ ] **Выкат в прод** (пункт 60.6 `PLAN.md`): прод на `2.69.0`, в git — `2.72.0`.
       ✅ Шаг `firebase deploy --only firestore:rules` сделан **с мака** 28.11.2026 — правила в облаке
       уже совпадали с репозиторием (`already up to date`); на VPS Firebase CLI нет и не нужно.
       Осталось на сервере: `./deploy.sh` (git reset → `npm ci` → сборки → restart systemd),
-      затем проверить, что в проде `VERSION` = `2.71.0` и клиенты не получают 409.
+      затем проверить, что в проде `VERSION` = `2.72.0` и клиенты не получают 409.
       · где: VPS `root@…:/var/www/vtempe/data/rhythm2`
 
 ## 🟠 Средне
@@ -59,6 +63,12 @@
       пройти по отчёту через `bash .planning/scripts/report-gate.sh` · где: `.clinerules/`
 
 ## ✅ Закрыто
+
+- [x] 26.12.2026 — **Настройки точки у линейного графика в смешанном элементе (`bar` + `line`)**:
+  в элементе «График 1 — столбцы, График 2 — линия» у «График 2» пропадали «Point radius» и
+  «Point radius background» (и индивидуальный `Tension`): блок «Точки» решался по нулевому графику
+  (`isLine(selectedItem)` без индекса). Теперь проверка по индексу своего графика, общий `Tension` —
+  по `isAnyLine`. Сессия 73, `PLAN.md` этап 73.
 
 - [x] 25.12.2026 — **Пустой экран без сообщения «Сессия истекла» после холодного старта с протухшей
   cookie**: `handleSessionExpired` выходил по `auth === false` (как для гостя), поэтому `getAuth` 401

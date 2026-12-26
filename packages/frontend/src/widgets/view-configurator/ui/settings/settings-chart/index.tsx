@@ -6,7 +6,7 @@ import { ViewItemChartScaleXSettings } from './x-settings';
 import { ChartCutout } from './cutout';
 import { ViewItem } from 'entities/dashboard-view';
 import { ConfiguratorSubHeader as SubHeader } from 'shared/ui/configurators-components';
-import { isLine, isPie } from 'entities/charts';
+import { isAnyLine, isPie } from 'entities/charts';
 import { IndividualPeriodId } from './individual-period-id';
 import { ViewItemChartTension } from './tension';
 import Box from '@mui/material/Box';
@@ -28,7 +28,7 @@ export const ViewItemChartSettingsConfigurator: FC<Props> = memo(({ selectedItem
         иначе содержимое выходит за правый край вкладки и появляется горизонтальный скролл */}
     <Box sx={{ ...f('c'), width: '100%', pr: 2 }}>
       <ChartLegends />
-      {isLine(selectedItem) && <ViewItemChartTension />}
+      {isAnyLine(selectedItem) && <ViewItemChartTension />}
       {isPie(selectedItem) && <ChartCutout selectedItem={selectedItem} />}
     </Box>
 

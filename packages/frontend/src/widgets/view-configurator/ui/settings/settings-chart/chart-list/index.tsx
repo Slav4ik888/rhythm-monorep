@@ -44,7 +44,7 @@ export const ViewItemChartSettingsList: FC<Props> = memo(({ selectedItem }) => (
 
           {isNotPie(selectedItem) ? (
             <>
-              {isLine(selectedItem) && (
+              {isLine(selectedItem, index) && (
                 <>
                   <ConfiguratorTitle title='Точки' type='subtitle1' />
                   <ChartPointRadius index={index} selectedItem={selectedItem} />
@@ -56,7 +56,7 @@ export const ViewItemChartSettingsList: FC<Props> = memo(({ selectedItem }) => (
               <ChartBorderWidth index={index} selectedItem={selectedItem} />
               <ChartBorderColor index={index} selectedItem={selectedItem} />
               <ChartBackgroundColor index={index} selectedItem={selectedItem} />
-              {isLine(selectedItem) && (
+              {isLine(selectedItem, index) && (
                 <>
                   <ViewItemChartTension index={index} />
                 </>

@@ -621,6 +621,44 @@ Zustand-стор (`...state`). `state` включает action-функции с
 
 ---
 
+### Этап 73 — Настройки точки у линейного графика в смешанном элементе (`bar` + `line`)
+
+**Задача владельца:** в одном элементе два графика — «График 1» столбцы (недельный), «График 2»
+линия (месячный). В настройках «График 2» нет полей «Point radius» и «Point radius background»,
+хотя на графике точки рисуются — чёрные и крупные. Вопрос: ошибка или так задумано.
+
+**Причина:** в `widgets/view-configurator/ui/settings/settings-chart/chart-list/index.tsx` блок
+«Точки» и индивидуальный `Tension` проверялись как `isLine(selectedItem)` **без индекса**, а
+`isLine` по умолчанию смотрит нулевой график элемента → при `charts[0] = bar` настройки точки
+скрывались у всех графиков. Точки на графике видны, потому что рендер
+(`chartjs/lib/get-data`) подставляет дефолты `pointRadius: fixPointRadius(dates)` (для 12 месяцев —
+4) и `pointBackgroundColor: 'rgb(1, 1, 1)'`, пока настройка не сохранена.
+
+**Допущения:** глобальный (элементный) `Tension` показываем, если в `charts` есть хотя бы один
+`line`; `isPie(selectedItem)` остаётся по нулевому графику (смешанные `pie + line` не
+поддерживаются рендером); дефолтный цвет точки не меняем.
+
+- [x] 73.1 `chart-list/index.tsx`: `isLine(selectedItem)` → `isLine(selectedItem, index)` в блоке
+      «Точки» (Point radius + Point radius background) и у индивидуального `ViewItemChartTension`.
+- [x] 73.2 `entities/charts`: новый `isAnyLine(selectedItem)` (есть хотя бы один `line` в `charts`),
+      экспорт через `model/utils/index.ts` и `entities/charts/index.ts`; в
+      `settings-chart/index.tsx` глобальный `ViewItemChartTension` показывается по `isAnyLine`.
+- [x] 73.3 Тесты: новый `widgets/view-configurator/tests/chart-settings-per-index.test.tsx` (7) —
+      `[bar, line]`: у «График 1» настроек точки нет, у «График 2» есть; индивидуальный и общий
+      `Tension`; ввод радиуса и выбор цвета пишутся в `settings.charts[1].datasets`; `[line, bar]` —
+      блок «Точки» только у первого. Плюс `isAnyLine` в
+      `entities/charts/model/utils/is-line/tests/is-line.test.ts` (6).
+      Фронтенд: 489 suites / 3407 тестов (unit 267/1763, entities 56/447, features 17/57,
+      shared 125/1006, widgets 24/134); бэкенд: 181 suite / 1179 тестов.
+- [x] 73.4 Документация: `README.dev.md` → «Настройки графика в конфигураторе — по индексу графика»;
+      `.clinerules/test-policy.md` (счётчики); `PLAN.md` этап 73; `SESSIONS.md`; план сессии в
+      `.planning/archive/current-task-plan-sessions-73.md`.
+- [x] 73.5 `VERSION` → `2.72.0` в ДВУХ конфигах, `ASSEMBLY_DATE` → `2026-12-26`.
+- [x] 73.6 Верификация: `typecheck` 0, `lint` 0, `format:check` 0; frontend (все 5 конфигов) —
+      зелёные.
+
+---
+
 ## Правила ведения плана
 
 1. В конце каждой сессии: отметить выполненное `[x]`, обновить `.planning/prompt-for-next.md` (контекст, следующие шаги, коммит), дописать запись в `.planning/SESSIONS.md`, закрыть/завести пункты в `.planning/plan-todo.md`; при изменении кода — поднять `VERSION` в двух файлах синхронно.
