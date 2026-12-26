@@ -502,6 +502,35 @@ partners/{partnerId}
 зафиксировано контрактным тестом `packages/frontend/src/shared/api/features/company/company.test.ts`
 (читает `body.companyData` из исходника NestJS-контроллера).
 
+### Версии bunch дашборда и клиентский кэш (`viewBunchesUpdated`)
+
+View-элементы дашборда лежат в Firestore по bunch, а на клиенте — в IndexedDB
+(`bunches-<companyId>`). Рядом хранятся метки версий (`viewBunchesUpdated-<companyId>`):
+`bunchId → timestamp` последнего известного изменения. При загрузке страницы
+`getBunchesForLoad` (`entities/dashboard-view/model/utils/get-bunches-for-load`) сравнивает метки
+компании (`paramsCompany.bunchesUpdated`) с локальными и запрашивает с сервера только те bunch,
+где серверная метка новее, плюс те, чьё содержимое в кэше пустое или отсутствует.
+
+- **Метку версии ставит сервер.** В сервисах `create-group-items`, `update` и `delete-group`
+  (`packages/backend/src/models/dashboard-view/services/*`) в `companies/{id}.bunchesUpdated`
+  пишется `Date.now()` сервера, и это же значение возвращается клиенту полем `bunchUpdatedMs`
+  в ответе (`POST /api/dashboard/view/delete` → `{ bunchUpdatedMs }`). Клиент пишет в кэш
+  **серверную** метку из ответа (`shared/api/hooks/use-dashboard-view-queries.ts`,
+  `entities/dashboard-view/model/store.ts`), клиентское `bunchUpdatedMs` из тела — только
+  fallback. Причина: раньше сервер сохранял клиентское `Date.now()`, оно совпадало с локальной
+  меткой, «сервер новее кэша» не срабатывало, и неполный кэш считался свежим — элементы
+  (графики) пропадали с дашборда до ручной чистки кэша (инцидент 26.12.2026, сессия 74).
+- **Удаление элемента не перезаписывает кэш целиком.** `removeViewItemsFromBunches`
+  (`entities/dashboard-view/model/utils/remove-view-items-from-bunches`) убирает из кэша только
+  удалённые элементы (по `bunchId` + `id`); опустевший bunch удаляется из кэша целиком и
+  догружается с сервера. Раньше кэш перезаписывался набором из стора
+  (`getBunchesFromViewItems(Object.values(entities))`), и элементы, которых в сторе в этот момент
+  не было (не догружены / сброшены), терялись.
+- Ручная чистка кэша — кнопка «Очистить bunchesUpdated в LS» в конфигураторе
+  (`features/dashboard-view/ui/configurator/clear-ls-buches-updated`), полная — `LS.clearStorage()`.
+  После фикса чистить кэш вручную не нужно.
+
+
 ### Потеря сессии (401): сообщение и переход на `/login`
 
 Бэкенд отвечает `401` из `FirebaseAuthGuard`, когда cookie/токен протух или пользователь

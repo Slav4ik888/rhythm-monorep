@@ -95,11 +95,11 @@ export class DashboardController {
   @ApiResponse({ status: 401, description: 'Не авторизован' })
   @HttpCode(200)
   @UseGuards(FirebaseAuthGuard)
-  async viewDelete(@Body() body: DeleteViews, @CurrentUser() user: User): Promise<Record<string, never>> {
+  async viewDelete(@Body() body: DeleteViews, @CurrentUser() user: User): Promise<{ bunchUpdatedMs?: number }> {
     try {
       const args: DeleteViewsArgs = { ...body, user };
-      await deleteViewItemModel(args);
-      return {};
+      // bunchUpdatedMs — серверная метка версии bunch, клиент пишет её в свой кэш
+      return await deleteViewItemModel(args);
     } catch (err: unknown) {
       throw toHttpException(err);
     }

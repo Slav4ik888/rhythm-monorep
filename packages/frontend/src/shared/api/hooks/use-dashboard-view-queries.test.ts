@@ -9,6 +9,7 @@ import {
 } from './use-dashboard-view-queries';
 import { createWrapper } from './tests/test-utils';
 import { api } from 'shared/api';
+import { getBunchesTimestamps } from 'entities/dashboard-view/model/utils/get-bunches-timestamps';
 import { useDashboardViewStore } from 'entities/dashboard-view';
 import { LS } from 'shared/lib/local-storage';
 
@@ -97,9 +98,13 @@ jest.mock('entities/dashboard-view/model/utils/update-bunches', () => ({
 
 const viewStore = useDashboardViewStore as unknown as { setState: jest.Mock };
 
+const getBunchesTimestampsMock = getBunchesTimestamps as jest.Mock;
+
 describe('use-dashboard-view-queries', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (LS.getBunches as jest.Mock).mockReturnValue({});
+    (LS.getViewBunchesUpdated as jest.Mock).mockReturnValue({});
   });
 
   describe('useGetBunchesQuery', () => {
@@ -174,6 +179,28 @@ describe('use-dashboard-view-queries', () => {
       expect(viewStore.setState).toHaveBeenCalledWith(expect.objectContaining({ isUnsaved: false }));
     });
 
+    it('в кэш пишет серверную метку версии bunch из ответа (а не клиентскую)', async () => {
+      const payload = { companyId: 'c1', viewItems: [{ id: 'v1', bunchId: 'b1' }], bunchUpdatedMs: 1 };
+      (api.patch as jest.Mock).mockResolvedValue({ data: { bunchUpdatedMs: 777 } });
+
+      const { result } = renderHook(() => useUpdateViewItemsMutation(), { wrapper: createWrapper() });
+
+      await result.current.mutateAsync(payload as any);
+
+      expect(getBunchesTimestampsMock).toHaveBeenCalledWith(expect.any(Array), 777);
+    });
+
+    it('если сервер не вернул метку — fallback на клиентскую', async () => {
+      const payload = { companyId: 'c1', viewItems: [{ id: 'v1', bunchId: 'b1' }], bunchUpdatedMs: 1 };
+      (api.patch as jest.Mock).mockResolvedValue({ data: {} });
+
+      const { result } = renderHook(() => useUpdateViewItemsMutation(), { wrapper: createWrapper() });
+
+      await result.current.mutateAsync(payload as any);
+
+      expect(getBunchesTimestampsMock).toHaveBeenCalledWith(expect.any(Array), 1);
+    });
+
     it('при ошибке записывает errors в стор', async () => {
       const payload = { companyId: 'c1', viewItems: [] };
       const error = { response: { data: { general: 'Ошибка сохранения' } } };
@@ -201,6 +228,30 @@ describe('use-dashboard-view-queries', () => {
       expect(api.post).toHaveBeenCalledWith('/dashboard/view/delete', payload);
       expect(LS.setBunches).toHaveBeenCalled();
       expect(viewStore.setState).toHaveBeenCalledWith(expect.objectContaining({ selectedId: '' }));
+    });
+
+    it('в кэше удаляет только удалённые элементы и пишет серверную метку версии', async () => {
+      (LS.getBunches as jest.Mock).mockReturnValue({
+        'bunch-1': { v1: { id: 'v1' }, v2: { id: 'v2' } },
+        'bunch-2': { v3: { id: 'v3' } },
+      });
+      (api.post as jest.Mock).mockResolvedValue({ data: { bunchUpdatedMs: 777 } });
+
+      const payload = {
+        companyId: 'c1',
+        viewItems: [{ id: 'v1', bunchId: 'bunch-1' }],
+        bunchUpdatedMs: 1,
+      };
+      const { result } = renderHook(() => useDeleteViewItemMutation(), { wrapper: createWrapper() });
+
+      await result.current.mutateAsync(payload as any);
+
+      // bunch-2 остаётся в кэше — его не перезаписывает набор из entities
+      expect(LS.setBunches).toHaveBeenCalledWith('c1', {
+        'bunch-1': { v2: { id: 'v2' } },
+        'bunch-2': { v3: { id: 'v3' } },
+      });
+      expect(getBunchesTimestampsMock).toHaveBeenCalledWith(expect.any(Array), 777);
     });
   });
 });

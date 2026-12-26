@@ -12,9 +12,19 @@ export interface ServiceDeleteGroupArgs extends DeleteViews {
   userId: string;
 }
 
+export interface ServiceDeleteGroupResult {
+  bunchUpdatedMs: number;
+}
+
 /** Delete group ViewItems from DB */
-export const serviceDashboardViewDeleteGroup = async (args: ServiceDeleteGroupArgs): Promise<undefined> => {
-  const { viewItems, companyId, bunchUpdatedMs } = args;
+export const serviceDashboardViewDeleteGroup = async (
+  args: ServiceDeleteGroupArgs,
+): Promise<ServiceDeleteGroupResult> => {
+  const { viewItems, companyId } = args;
+
+  // Метку версии bunch ставит сервер: клиентское `Date.now()` совпадало с тем, что клиент
+  // пишет в свой кэш, и неполный кэш считался свежим (пропадали элементы дашборда).
+  const bunchUpdatedMs = Date.now();
 
   // Get a new write batch
   const batch = db.batch();
@@ -33,4 +43,6 @@ export const serviceDashboardViewDeleteGroup = async (args: ServiceDeleteGroupAr
 
   // Commit the batch
   await batch.commit();
+
+  return { bunchUpdatedMs };
 };

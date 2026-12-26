@@ -24,12 +24,20 @@ const batch = {
   commit: jest.fn().mockResolvedValue(undefined),
 };
 
+// Серверная метка версии bunch (Date.now()), а не клиентский bunchUpdatedMs из тела запроса
+const SERVER_NOW = 1798267489921;
+
 describe('serviceDashboardViewCreateGroupItems', () => {
   beforeEach(() => {
     dbBatchMock.mockReturnValue(batch);
     batch.set.mockClear();
     batch.update.mockClear();
     batch.commit.mockClear();
+    jest.spyOn(Date, 'now').mockReturnValue(SERVER_NOW);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('при bunchAction=create создаёт первый элемент через set, остальные через update', async () => {
@@ -67,14 +75,14 @@ describe('serviceDashboardViewCreateGroupItems', () => {
 
     // Два оставшихся viewItem + компания
     expect(batch.update).toHaveBeenCalledTimes(3);
-    expect(batch.update).toHaveBeenCalledWith(companyRef, { 'bunchesUpdated.bunch-1': 123 });
+    expect(batch.update).toHaveBeenCalledWith(companyRef, { 'bunchesUpdated.bunch-1': SERVER_NOW });
 
     expect(batch.commit).toHaveBeenCalledTimes(1);
 
     expect(res).toEqual({
       viewItems: [item1, item2, item3],
       companyId: 'company-1',
-      bunchUpdatedMs: 123,
+      bunchUpdatedMs: SERVER_NOW,
       bunchAction: 'create',
     });
   });
@@ -102,7 +110,7 @@ describe('serviceDashboardViewCreateGroupItems', () => {
     expect(res).toEqual({
       viewItems: [item1, item2],
       companyId: 'company-1',
-      bunchUpdatedMs: 123,
+      bunchUpdatedMs: SERVER_NOW,
       bunchAction: 'update',
     });
   });

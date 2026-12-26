@@ -14,8 +14,12 @@ export interface ServiceUpdateGroupItemsArgs extends UpdateViewItem {
 
 /** Update ViewItem in DB */
 export const serviceDashboardUpdateGroupItems = async (args: ServiceUpdateGroupItemsArgs): Promise<UpdateViewItem> => {
-  const { viewItems, companyId, bunchUpdatedMs, userId } = args;
-  const fixDate = creatorFixDate(userId, bunchUpdatedMs);
+  const { viewItems, companyId, bunchUpdatedMs: clientBunchUpdatedMs, userId } = args;
+  // lastChange остаётся на клиентском времени (как и было), а метку версии bunch ставит сервер:
+  // клиентское значение совпадало с тем, что клиент пишет в свой кэш, и рассинхрон кэша
+  // не обнаруживался (пропадали элементы дашборда).
+  const fixDate = creatorFixDate(userId, clientBunchUpdatedMs);
+  const bunchUpdatedMs = Date.now();
 
   // Get a new write batch
   const batch = db.batch();

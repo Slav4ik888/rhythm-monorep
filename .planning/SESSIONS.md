@@ -323,3 +323,36 @@
   нулевому графику — смешанные `pie + line` не поддерживаются рендером (`getDataDoughnut` берёт все
   datasets); дефолтный цвет точки `rgb(1, 1, 1)` не меняли.
 
+## Сессия 74 · 26.12.2026 · Пропавшие графики после деплоя: серверная метка версии bunch и кэш при удалении
+
+- Задача владельца: после выката в прод обновил страницу — исчезли графики, созданные 25–26.12
+  (компания `osqgNlwk1qf0lyswtMq6`). Данные в Firestore оказались целы: 329 элементов, 4 bunch
+  (`3422e124`=100, `a46f2027`=100, `0cedec20`=90, `bfd7dba1`=39), 29 графиков, все `parentId` валидны.
+- Разбор: клиентский кэш (`bunches-*` / `viewBunchesUpdated-*` в IndexedDB). 1) Метку версии bunch
+  сервер сохранял из тела запроса (клиентское `Date.now()`), то есть то же число, что клиент писал
+  в свой кэш — условие «сервер новее» (`getBunchesToUpdate`) не срабатывало никогда, неполный кэш
+  считался свежим. 2) При удалении кэш перезаписывался набором из стора
+  (`getBunchesFromViewItems(Object.values(entities))`) — элементы, которых в сторе в этот момент не
+  было, терялись. Восстановление владельца: «подтолкнули» `companies/{id}.bunchesUpdated`
+  (4 bunch → `1798267489921`), после перезагрузки данные вернулись.
+- Сделано: бэкенд — сервисы `create-group-items`, `update`, `delete-group` пишут серверное
+  `Date.now()` в `bunchesUpdated` и возвращают его в ответе (`bunchUpdatedMs`; `viewDelete` теперь
+  отдаёт `{ bunchUpdatedMs }` вместо `{}`); фронт — новая утилита
+  `entities/dashboard-view/model/utils/remove-view-items-from-bunches`, удаление в кэше точечное,
+  метка в `viewBunchesUpdated` — серверная из ответа (`store.saveUpdateViewItems`,
+  `store.saveDeleteViewItem`, `useUpdateViewItemsMutation`, `useDeleteViewItemMutation`), клиентская
+  — fallback.
+- Тесты: `create-group-items.test.ts`, `update.test.ts`, `delete-group.test.ts`,
+  `dashboard.controller.spec.ts` (серверная метка, `jest.spyOn(Date, 'now')`); новый
+  `remove-view-items-from-bunches.test.ts` (6); `store.test.ts` (+3 — кэш и метка);
+  `use-dashboard-view-queries.test.ts` (+3 — метка из ответа, fallback, кэш при удалении).
+  Фронтенд: 491 suite / 3431 тест (unit 268/1775, entities 57/456, features 17/57, shared 125/1009,
+  widgets 24/134); бэкенд: 181 suite / 1179 тестов.
+- Документация: `README.dev.md` → «Версии bunch дашборда и клиентский кэш (`viewBunchesUpdated`)»;
+  `.clinerules/test-policy.md` (счётчики); `PLAN.md` этап 74; план сессии в
+  `.planning/archive/current-task-plan-sessions-74.md`.
+- Коммит: `fix: пропавшие графики — метку версии bunch ставит сервер, удаление не затирает кэш`
+- Осталось / заметки: выкат в прод (прод на `2.72.0`, в git — `2.73.0`); после деплоя клиенты,
+  у которых кэш уже «неполный», сами перезапросят bunch, потому что серверная метка станет новее
+  локальной; `lastChange.date` в `update` остался на клиентском времени.
+

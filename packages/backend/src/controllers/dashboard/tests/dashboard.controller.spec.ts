@@ -181,14 +181,14 @@ describe('DashboardController (integration)', () => {
   });
 
   describe('POST /api/dashboard/view/delete', () => {
-    it('удаляет элементы дашборда и возвращает пустой объект', async () => {
-      deleteViewItemModelMock.mockResolvedValue(undefined);
+    it('удаляет элементы дашборда и возвращает серверную метку версии bunch', async () => {
+      deleteViewItemModelMock.mockResolvedValue({ bunchUpdatedMs: 1798267489921 });
 
       const body = { bunchUpdatedMs: 123, companyId: 'c1', viewItems: [{ id: 'v1' }] };
       const response = await post(app, '/api/dashboard/view/delete', body);
 
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({});
+      expect(response.json()).toEqual({ bunchUpdatedMs: 1798267489921 });
       expect(deleteViewItemModelMock).toHaveBeenCalledWith({ ...body, user: { id: 'user-1' } });
     });
 

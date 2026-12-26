@@ -659,6 +659,51 @@ Zustand-стор (`...state`). `state` включает action-функции с
 
 ---
 
+### Этап 74 — Пропавшие графики после деплоя: серверная метка версии bunch и кэш при удалении
+
+**Задача владельца:** после выката в прод обновил страницу — исчезли графики, созданные 25–26.12.
+Просьба починить причину (диагноз дан в консультации).
+
+**Причина (две):**
+1. Метку версии bunch в `companies/{id}.bunchesUpdated` сервер сохранял **из тела запроса**
+   (клиентское `Date.now()`), то есть ровно то же число, что клиент писал в свой кэш
+   (`viewBunchesUpdated-<companyId>` в IndexedDB). Условие «сервер новее кэша»
+   (`getBunchesToUpdate`) не срабатывало никогда → неполный кэш считался свежим и не
+   перезапрашивался. Данные в Firestore были целы (329 элементов, 4 bunch).
+2. При удалении элемента кэш bunches перезаписывался набором из стора
+   (`getBunchesFromViewItems(Object.values(entities))`) — элементы, которых в сторе в этот момент
+   не было, пропадали из кэша, а после перезагрузки и с дашборда.
+
+**Допущения:** `lastChange.date` в `update` остаётся на клиентском времени (как было); ответ
+`delete` расширен полем `bunchUpdatedMs` обратносовместимо (старые клиенты поле игнорируют);
+метки в Firestore владельца «подтолкнуты» вручную в этой же сессии (данные не менялись).
+
+- [x] 74.1 Бэкенд: `create-group-items`, `update`, `delete-group` сервисы пишут в
+      `companies/{id}.bunchesUpdated` серверное `Date.now()` и возвращают его в ответе
+      (`bunchUpdatedMs`); `deleteViewItemModel` и `DashboardController.viewDelete` отдают
+      `{ bunchUpdatedMs }` (было `{}`).
+- [x] 74.2 Фронт: новая утилита `entities/dashboard-view/model/utils/remove-view-items-from-bunches`
+      (удаляет только удалённые элементы; опустевший bunch убирается целиком); в
+      `store.saveDeleteViewItem` и `useDeleteViewItemMutation.onSuccess` кэш больше не
+      перезаписывается набором из entities.
+- [x] 74.3 Фронт: `store.saveUpdateViewItems`, `store.saveDeleteViewItem`,
+      `useUpdateViewItemsMutation`, `useDeleteViewItemMutation` пишут в `viewBunchesUpdated`
+      серверную метку из ответа (`bunchUpdatedMs`), клиентская — fallback.
+- [x] 74.4 Тесты: `create-group-items.test.ts`, `update.test.ts`, `delete-group.test.ts`,
+      `dashboard.controller.spec.ts` (серверная метка); новый
+      `remove-view-items-from-bunches.test.ts` (6); `store.test.ts` (3 — кэш и метка);
+      `use-dashboard-view-queries.test.ts` (3 — метка из ответа, fallback, кэш при удалении).
+      Фронтенд: 491 suite / 3431 тест (unit 268/1775, entities 57/456, features 17/57,
+      shared 125/1009, widgets 24/134); бэкенд: 181 suite / 1179 тестов.
+- [x] 74.5 Документация: `README.dev.md` → «Версии bunch дашборда и клиентский кэш
+      (`viewBunchesUpdated`)»; `.clinerules/test-policy.md` (счётчики); `PLAN.md` этап 74;
+      `SESSIONS.md`; план сессии в `.planning/archive/current-task-plan-sessions-74.md`.
+- [x] 74.6 `VERSION` → `2.73.0` в ДВУХ конфигах, `ASSEMBLY_DATE` → `2026-12-26`.
+- [x] 74.7 Верификация: `typecheck` 0, `lint` 0, `format:check` 0; backend (3 конфига) и
+      frontend (5 конфигов) — зелёные.
+
+---
+
 ## Правила ведения плана
 
 1. В конце каждой сессии: отметить выполненное `[x]`, обновить `.planning/prompt-for-next.md` (контекст, следующие шаги, коммит), дописать запись в `.planning/SESSIONS.md`, закрыть/завести пункты в `.planning/plan-todo.md`; при изменении кода — поднять `VERSION` в двух файлах синхронно.

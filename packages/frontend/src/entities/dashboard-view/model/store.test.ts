@@ -6,6 +6,7 @@ import { useDashboardViewStore } from './store';
 import type { StateSchemaDashboardView } from './state-schema';
 import type { ViewItem } from '../types';
 import { LS } from 'shared/lib/local-storage';
+import { api } from 'shared/api';
 import { getChanges, isNotEmpty } from 'shared/helpers/objects';
 
 // Мокаем LS
@@ -37,6 +38,20 @@ jest.mock('./services', () => ({
     pending: { type: 'entities/dashboardView/getBunches/pending' },
     fulfilled: { type: 'entities/dashboardView/getBunches/fulfilled' },
     rejected: { type: 'entities/dashboardView/getBunches/rejected' },
+  },
+}));
+
+jest.mock('shared/api', () => ({
+  api: { post: jest.fn(), patch: jest.fn() },
+  API_PATHS: {
+    dashboard: {
+      bunch: { get: '/dashboard/bunch/get' },
+      view: {
+        createGroupItems: '/dashboard/view/createGroupItems',
+        update: '/dashboard/view/update',
+        delete: '/dashboard/view/delete',
+      },
+    },
   },
 }));
 
@@ -649,6 +664,83 @@ describe('dashboardView Zustand store', () => {
 
       expect(isNotEmpty(changed)).toBe(true);
       expect(changed.settings?.charts?.[0]?.datasets?.label).toBe('new label');
+    });
+  });
+
+  // ============================================================
+  // 22. saveUpdateViewItems / saveDeleteViewItem — кэш и метка версии bunch
+  // ============================================================
+  describe('saveDeleteViewItem', () => {
+    it('удаляет из кэша только удалённые элементы (не перезаписывает кэш набором из entities)', async () => {
+      (api.post as jest.Mock).mockResolvedValue({ data: { bunchUpdatedMs: 777 } });
+      (LS.getBunches as jest.Mock).mockReturnValue({
+        'bunch-1': {
+          'vi-001': createMockViewItem({ id: 'vi-001', bunchId: 'bunch-1' }),
+          'vi-002': createMockViewItem({ id: 'vi-002', bunchId: 'bunch-1' }),
+        },
+        'bunch-2': { 'vi-other': createMockViewItem({ id: 'vi-other', bunchId: 'bunch-2' }) },
+      });
+      (LS.getViewBunchesUpdated as jest.Mock).mockReturnValue({ 'bunch-1': 1 });
+
+      // В entities только один элемент (остальные сброшены / не догружены)
+      useDashboardViewStore.setState({
+        entities: { 'vi-001': createMockViewItem({ id: 'vi-001', bunchId: 'bunch-1' }) },
+      });
+
+      await useDashboardViewStore.getState().saveDeleteViewItem({
+        companyId: 'comp-1',
+        viewItems: [{ id: 'vi-001', bunchId: 'bunch-1' }],
+        bunchUpdatedMs: 123,
+      });
+
+      expect(LS.setBunches).toHaveBeenCalledWith('comp-1', {
+        'bunch-1': expect.objectContaining({ 'vi-002': expect.objectContaining({ id: 'vi-002' }) }),
+        'bunch-2': expect.objectContaining({ 'vi-other': expect.objectContaining({ id: 'vi-other' }) }),
+      });
+      // Метка версии bunch — серверная (из ответа), а не клиентская 123
+      expect(LS.setViewBunchesUpdated).toHaveBeenCalledWith('comp-1', { 'bunch-1': 777 });
+
+      const state = useDashboardViewStore.getState();
+      expect(state.entities['vi-001']).toBeUndefined();
+      expect(state.selectedId).toBe('');
+      expect(state.loading).toBe(false);
+    });
+
+    it('без метки в ответе сервера пишет клиентскую (fallback)', async () => {
+      (api.post as jest.Mock).mockResolvedValue({ data: {} });
+      (LS.getBunches as jest.Mock).mockReturnValue({
+        'bunch-1': { 'vi-001': createMockViewItem({ id: 'vi-001', bunchId: 'bunch-1' }) },
+      });
+      useDashboardViewStore.setState({
+        entities: { 'vi-001': createMockViewItem({ id: 'vi-001', bunchId: 'bunch-1' }) },
+      });
+
+      await useDashboardViewStore.getState().saveDeleteViewItem({
+        companyId: 'comp-1',
+        viewItems: [{ id: 'vi-001', bunchId: 'bunch-1' }],
+        bunchUpdatedMs: 123,
+      });
+
+      // bunch-1 опустел → удалён из кэша (getBunchesForLoad загрузит его заново)
+      expect(LS.setBunches).toHaveBeenCalledWith('comp-1', {});
+      expect(LS.setViewBunchesUpdated).toHaveBeenCalledWith('comp-1', { 'bunch-1': 123 });
+    });
+  });
+
+  describe('saveUpdateViewItems', () => {
+    it('в кэш пишет серверную метку версии bunch из ответа', async () => {
+      (api.patch as jest.Mock).mockResolvedValue({ data: { bunchUpdatedMs: 777 } });
+      (LS.getBunches as jest.Mock).mockReturnValue({});
+      (LS.getViewBunchesUpdated as jest.Mock).mockReturnValue({});
+
+      await useDashboardViewStore.getState().saveUpdateViewItems({
+        companyId: 'comp-1',
+        viewItems: [{ id: 'vi-001', bunchId: 'bunch-1' }],
+        bunchUpdatedMs: 123,
+      });
+
+      expect(LS.setViewBunchesUpdated).toHaveBeenCalledWith('comp-1', { 'bunch-1': 777 });
+      expect(useDashboardViewStore.getState().isUnsaved).toBe(false);
     });
   });
 });

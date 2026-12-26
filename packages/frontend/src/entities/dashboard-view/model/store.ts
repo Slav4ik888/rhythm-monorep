@@ -15,6 +15,7 @@ import { getViewitemsFromBunches } from './utils/get-viewitems-from-bunches';
 import { getBunchesWithoutChanges } from './utils/get-bunches-without-changes';
 import { getBunchesFromViewItems } from './utils/get-bunches-from-viewitems';
 import { getBunchesTimestamps } from './utils/get-bunches-timestamps';
+import { removeViewItemsFromBunches } from './utils/remove-view-items-from-bunches';
 import { updateBunches } from './utils/update-bunches';
 import { updateChartsItem } from './utils/update-charts-item';
 import type {
@@ -403,10 +404,15 @@ export const useDashboardViewStore = create<DashboardViewStore>((set, get) => ({
 
     try {
       // Реальный API-вызов: PATCH /dashboard/view/update
-      await api.patch(API_PATHS.dashboard.view.update, data);
+      const res = await api.patch(API_PATHS.dashboard.view.update, data);
 
       // Восстанавливаем логику Redux extraReducer fulfilled
       const { viewItems, companyId, newStoredViewItem, bunchUpdatedMs } = data as UpdateViewItems;
+      // Метку версии bunch ставит сервер (приходит в ответе). Клиентская — только fallback:
+      // серверная всегда больше локального кэша после чужого сохранения, поэтому рассинхрон
+      // кэша будет замечен и bunch перезапросится.
+      const serverBunchUpdatedMs = (res?.data as { bunchUpdatedMs?: number })?.bunchUpdatedMs;
+      const versionMs = serverBunchUpdatedMs ?? bunchUpdatedMs ?? 0;
 
       set((state) => {
         // Сохраняем в LS
@@ -416,7 +422,7 @@ export const useDashboardViewStore = create<DashboardViewStore>((set, get) => ({
         );
         LS.setViewBunchesUpdated(companyId, {
           ...LS.getViewBunchesUpdated(companyId),
-          ...getBunchesTimestamps((viewItems || []) as ViewItem[], bunchUpdatedMs || 0),
+          ...getBunchesTimestamps((viewItems || []) as ViewItem[], versionMs),
         });
 
         return {
@@ -449,21 +455,25 @@ export const useDashboardViewStore = create<DashboardViewStore>((set, get) => ({
 
     try {
       // Реальный API-вызов: POST /dashboard/view/delete
-      await api.post(API_PATHS.dashboard.view.delete, data);
+      const res = await api.post(API_PATHS.dashboard.view.delete, data);
 
       // Восстанавливаем логику Redux extraReducer fulfilled
       const { companyId, viewItems, bunchUpdatedMs } = data as DeleteViews;
+      // Метку версии bunch ставит сервер (приходит в ответе), клиентская — fallback
+      const serverBunchUpdatedMs = (res?.data as { bunchUpdatedMs?: number })?.bunchUpdatedMs;
+      const versionMs = serverBunchUpdatedMs ?? bunchUpdatedMs ?? 0;
 
       set((state) => {
         // Удаляем сущности
         const newEntities = { ...state.entities };
         viewItems?.forEach((item) => delete newEntities[item.id]);
 
-        // Сохраняем в LS
-        LS.setBunches(companyId, getBunchesFromViewItems(Object.values(newEntities)));
+        // В кэше удаляем только удалённые элементы: перезапись кэша набором из entities теряла
+        // элементы, которых в сторе в этот момент не было (не догружены / сброшены)
+        LS.setBunches(companyId, removeViewItemsFromBunches(LS.getBunches(companyId), viewItems || []));
         LS.setViewBunchesUpdated(companyId, {
           ...LS.getViewBunchesUpdated(companyId),
-          ...getBunchesTimestamps((viewItems || []) as any[], bunchUpdatedMs || 0),
+          ...getBunchesTimestamps((viewItems || []) as any[], versionMs),
         });
 
         return {

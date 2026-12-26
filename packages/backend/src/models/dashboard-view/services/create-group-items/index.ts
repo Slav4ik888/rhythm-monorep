@@ -15,9 +15,14 @@ export interface ServiceCreateGroupItemsArgs extends CreateGroupViewItems {
 export const serviceDashboardViewCreateGroupItems = async (
   args: ServiceCreateGroupItemsArgs,
 ): Promise<CreateGroupViewItems> => {
-  const { viewItems, companyId, bunchUpdatedMs, bunchAction, userId } = args;
+  const { viewItems, companyId, bunchAction, userId } = args;
   const fixDate = creatorFixDate(userId);
   const isBunchCreate = bunchAction === 'create';
+
+  // Метку версии bunch ставит сервер. Клиентское `Date.now()` приходило ровно тем же числом,
+  // которое клиент писал в свой кэш (`viewBunchesUpdated`), поэтому «сервер новее кэша»
+  // никогда не срабатывало и неполный кэш считался свежим (пропадали элементы дашборда).
+  const bunchUpdatedMs = Date.now();
 
   // Get a new write batch
   const batch = db.batch();

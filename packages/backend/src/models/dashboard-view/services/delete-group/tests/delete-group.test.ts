@@ -29,11 +29,19 @@ const batch = {
   commit: jest.fn().mockResolvedValue(undefined),
 };
 
+// Серверная метка версии bunch (Date.now()), а не клиентский bunchUpdatedMs из тела запроса
+const SERVER_NOW = 1798267489921;
+
 describe('serviceDashboardViewDeleteGroup', () => {
   beforeEach(() => {
     dbBatchMock.mockReturnValue(batch);
     batch.update.mockClear();
     batch.commit.mockClear();
+    jest.spyOn(Date, 'now').mockReturnValue(SERVER_NOW);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('удаляет элементы через FieldValue.delete() и обновляет компанию', async () => {
@@ -53,11 +61,11 @@ describe('serviceDashboardViewDeleteGroup', () => {
 
     expect(batch.update).toHaveBeenCalledWith(bunchRef, { 'item-1': 'field-value-delete-sentinel' });
     expect(batch.update).toHaveBeenCalledWith(bunchRef, { 'item-2': 'field-value-delete-sentinel' });
-    expect(batch.update).toHaveBeenCalledWith(companyRef, { 'bunchesUpdated.bunch-1': 123 });
+    expect(batch.update).toHaveBeenCalledWith(companyRef, { 'bunchesUpdated.bunch-1': SERVER_NOW });
 
     expect(fieldValueDeleteMock).toHaveBeenCalledTimes(2);
     expect(batch.commit).toHaveBeenCalledTimes(1);
 
-    expect(res).toBeUndefined();
+    expect(res).toEqual({ bunchUpdatedMs: SERVER_NOW });
   });
 });

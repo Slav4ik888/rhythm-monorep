@@ -68,6 +68,7 @@ export {
   getParents,
   getFirstItemInBranchWithGlobalKod,
   getCopySheetViewItems,
+  removeViewItemsFromBunches,
 } from './model/utils';
 export type { ParentsViewItems } from './model/utils';
 export type { CopySheetViewItemsArgs } from './model/utils';

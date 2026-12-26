@@ -16,10 +16,14 @@ export interface DeleteViewsArgs extends DeleteViews {
   user: User;
 }
 
+export interface DeleteViewsResult {
+  bunchUpdatedMs: number;
+}
+
 /**
  * @requires body.folder
  */
-export const deleteViewItemModel = async (args: DeleteViewsArgs): Promise<void> => {
+export const deleteViewItemModel = async (args: DeleteViewsArgs): Promise<DeleteViewsResult> => {
   const { viewItems = [], companyId, bunchUpdatedMs, user } = args;
 
   if (!companyId || !viewItems || !viewItems?.length || !bunchUpdatedMs) {
@@ -30,5 +34,6 @@ export const deleteViewItemModel = async (args: DeleteViewsArgs): Promise<void> 
   const company = await serviceGetCompany(companyId);
   assertCanEditDashboard(user, company);
 
-  await serviceDashboardViewDeleteGroup({ viewItems, companyId, bunchUpdatedMs, userId: user.id });
+  // bunchUpdatedMs в ответе — серверная метка версии bunch (её клиент пишет в свой кэш)
+  return serviceDashboardViewDeleteGroup({ viewItems, companyId, bunchUpdatedMs, userId: user.id });
 };

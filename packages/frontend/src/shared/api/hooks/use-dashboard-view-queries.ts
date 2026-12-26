@@ -13,6 +13,7 @@ import { queryKeys } from '../query-keys';
 import { getViewitemsFromBunches } from 'entities/dashboard-view/model/utils/get-viewitems-from-bunches';
 import { getBunchesFromViewItems } from 'entities/dashboard-view/model/utils/get-bunches-from-viewitems';
 import { getBunchesTimestamps } from 'entities/dashboard-view/model/utils/get-bunches-timestamps';
+import { removeViewItemsFromBunches } from 'entities/dashboard-view/model/utils/remove-view-items-from-bunches';
 import { updateBunches } from 'entities/dashboard-view/model/utils/update-bunches';
 import type { BunchesViewItem, ViewItem } from 'entities/dashboard-view/types/view-item';
 import type { CreateGroupViewItems, UpdateViewItems, DeleteViews } from '../features/dashboard-view';
@@ -113,13 +114,16 @@ export const useUpdateViewItemsMutation = () => {
   const store = useDashboardViewStore;
 
   return useMutation({
-    mutationFn: async (payload: UpdateViewItems): Promise<void> => {
+    mutationFn: async (payload: UpdateViewItems): Promise<{ bunchUpdatedMs?: number }> => {
       store.setState({ loading: true, errors: {} });
-      await api.patch(API_PATHS.dashboard.view.update, payload);
+      const res = await api.patch(API_PATHS.dashboard.view.update, payload);
+      return (res?.data as { bunchUpdatedMs?: number }) || {};
     },
-    onSuccess: (_data, variables) => {
+    onSuccess: (data, variables) => {
       const { viewItems, companyId, bunchUpdatedMs } = variables;
       const currentState = store.getState();
+      // Метку версии bunch ставит сервер (ответ update), клиентская — только fallback
+      const versionMs = data?.bunchUpdatedMs ?? bunchUpdatedMs ?? 0;
 
       LS.setBunches(
         companyId,
@@ -127,7 +131,7 @@ export const useUpdateViewItemsMutation = () => {
       );
       LS.setViewBunchesUpdated(companyId, {
         ...LS.getViewBunchesUpdated(companyId),
-        ...getBunchesTimestamps((viewItems || []) as ViewItem[], bunchUpdatedMs || 0),
+        ...getBunchesTimestamps((viewItems || []) as ViewItem[], versionMs),
       });
 
       store.setState({
@@ -158,21 +162,26 @@ export const useDeleteViewItemMutation = () => {
   const store = useDashboardViewStore;
 
   return useMutation({
-    mutationFn: async (payload: DeleteViews): Promise<void> => {
+    mutationFn: async (payload: DeleteViews): Promise<{ bunchUpdatedMs?: number }> => {
       store.setState({ loading: true, errors: {} });
-      await api.post(API_PATHS.dashboard.view.delete, payload);
+      const res = await api.post(API_PATHS.dashboard.view.delete, payload);
+      return (res?.data as { bunchUpdatedMs?: number }) || {};
     },
-    onSuccess: (_data, variables) => {
+    onSuccess: (data, variables) => {
       const { companyId, viewItems, bunchUpdatedMs } = variables;
       const currentState = store.getState();
+      // Метку версии bunch ставит сервер (ответ delete), клиентская — только fallback
+      const versionMs = data?.bunchUpdatedMs ?? bunchUpdatedMs ?? 0;
 
       const newEntities = { ...currentState.entities };
       viewItems?.forEach((item: any) => delete newEntities[item.id]);
 
-      LS.setBunches(companyId, getBunchesFromViewItems(Object.values(newEntities)));
+      // В кэше удаляем только удалённые элементы: перезапись кэша набором из entities теряла
+      // элементы, которых в сторе в этот момент не было (не догружены / сброшены)
+      LS.setBunches(companyId, removeViewItemsFromBunches(LS.getBunches(companyId), viewItems || []));
       LS.setViewBunchesUpdated(companyId, {
         ...LS.getViewBunchesUpdated(companyId),
-        ...getBunchesTimestamps((viewItems || []) as any[], bunchUpdatedMs || 0),
+        ...getBunchesTimestamps((viewItems || []) as any[], versionMs),
       });
 
       store.setState({

@@ -13,6 +13,7 @@ export * from './get-parents';
 export { getViewitemsFromBunches } from './get-viewitems-from-bunches';
 export { isClickInsideViewItem } from './is-click-inside-view-item';
 export { isFirstGlobalKodInBranch } from './is-first-global-kod-in-branch';
+export { removeViewItemsFromBunches } from './remove-view-items-from-bunches';
 export * from './styles-to-sx';
 export * from './sx-to-styles';
 export { updateBunches } from './update-bunches';
