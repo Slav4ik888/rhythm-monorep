@@ -11,10 +11,9 @@ import { api, API_PATHS } from 'shared/api';
 import cfg from 'app/config';
 import { queryKeys } from '../query-keys';
 import { getViewitemsFromBunches } from 'entities/dashboard-view/model/utils/get-viewitems-from-bunches';
-import { getBunchesFromViewItems } from 'entities/dashboard-view/model/utils/get-bunches-from-viewitems';
 import { getBunchesTimestamps } from 'entities/dashboard-view/model/utils/get-bunches-timestamps';
 import { removeViewItemsFromBunches } from 'entities/dashboard-view/model/utils/remove-view-items-from-bunches';
-import { updateBunches } from 'entities/dashboard-view/model/utils/update-bunches';
+import { writeViewItemsToCache } from 'entities/dashboard-view/model/utils/write-view-items-to-cache';
 import type { BunchesViewItem, ViewItem } from 'entities/dashboard-view/types/view-item';
 import type { CreateGroupViewItems, UpdateViewItems, DeleteViews } from '../features/dashboard-view';
 
@@ -92,10 +91,30 @@ export const useCreateGroupViewItemsMutation = () => {
   const store = useDashboardViewStore;
 
   return useMutation({
-    mutationFn: async (payload: CreateGroupViewItems): Promise<void> => {
+    mutationFn: async (payload: CreateGroupViewItems): Promise<{ bunchUpdatedMs?: number }> => {
       store.setState({ loading: true, errors: {} });
-      await api.post(API_PATHS.dashboard.view.createGroupItems, payload as any);
-      store.setState({ loading: false });
+      const res = await api.post(API_PATHS.dashboard.view.createGroupItems, payload as any);
+      return (res?.data as { bunchUpdatedMs?: number }) || {};
+    },
+    onSuccess: (data, variables) => {
+      const { viewItems = [], companyId, bunchUpdatedMs } = variables;
+      if (!companyId) return;
+      // Метку версии bunch ставит сервер (ответ createGroupItems), клиентская — только fallback
+      const versionMs = data?.bunchUpdatedMs ?? bunchUpdatedMs ?? 0;
+
+      // Созданные элементы сразу в кэш и в entities: иначе они появлялись на дашборде
+      // только после перезагрузки страницы (стор и хук должны вести себя одинаково)
+      writeViewItemsToCache(companyId, viewItems as ViewItem[], versionMs);
+
+      const state = store.getState();
+      store.setState({
+        entities: updateEntities(state.entities, viewItems),
+        activatedMovementId: '',
+        activatedCopied: undefined,
+        bright: false,
+        loading: false,
+        errors: {},
+      });
     },
     onError: (e: any) => {
       store.setState({
@@ -125,14 +144,7 @@ export const useUpdateViewItemsMutation = () => {
       // Метку версии bunch ставит сервер (ответ update), клиентская — только fallback
       const versionMs = data?.bunchUpdatedMs ?? bunchUpdatedMs ?? 0;
 
-      LS.setBunches(
-        companyId,
-        updateBunches(LS.getBunches(companyId), getBunchesFromViewItems(viewItems as ViewItem[])),
-      );
-      LS.setViewBunchesUpdated(companyId, {
-        ...LS.getViewBunchesUpdated(companyId),
-        ...getBunchesTimestamps((viewItems || []) as ViewItem[], versionMs),
-      });
+      writeViewItemsToCache(companyId, (viewItems || []) as ViewItem[], versionMs);
 
       store.setState({
         entities: updateEntities(currentState.entities, viewItems),

@@ -738,6 +738,41 @@ Zustand-стор (`...state`). `state` включает action-функции с
 
 ---
 
+### Этап 76 — Элемент пропадал после «Создать новый Box и перенести в него этот элемент»
+
+**Задача владельца:** в конфигураторе (режим редактирования) `digitIndicator` исчезал с дашборда
+после действия «Создать новый Box и перенести в него этот элемент» — до перезагрузки страницы.
+
+**Причина (клиент):** `useDashboardViewStore.createGroupViewItems` дожидался ответа API, но
+выбрасывал результат — созданные элементы не писались ни в `entities`, ни в кэш LS. Новый Box
+на клиенте не существовал, перенесённый элемент получал `parentId` на несуществующего родителя
+и не рендерился. Бэкенд и прод-БД проверены — данные целы.
+
+- [x] 76.1 `entities/dashboard-view/model/store.ts`: `createGroupViewItems(data: CreateGroupViewItems)`
+      → `Promise<boolean>`; при успехе созданные элементы пишутся в `entities` и в кэш LS
+      (`updateBunches` + `getBunchesTimestamps`), метка версии bunch — серверная из ответа
+      (`bunchUpdatedMs`), клиентская — fallback; при ошибке `false` и ничего не тронуто.
+      Запись в кэш вынесена в `model/utils/write-view-items-to-cache` (её же используют
+      `saveUpdateViewItems` и TanStack-хуки) — `store.ts` остался в лимите 500 строк (499).
+- [x] 76.2 `features/dashboard-view/model/hooks/use-dashboard-view-services/index.ts` — сервис
+      возвращает `Promise<boolean>` (снят `as any`).
+- [x] 76.3 `features/.../control/move-to-new-item/ui/index.tsx` — `handleClick` стал `async`:
+      ждёт создания Box и прерывает перенос, если Box не создан.
+- [x] 76.4 `shared/api/hooks/use-dashboard-view-queries.ts` — `useCreateGroupViewItemsMutation`
+      возвращает `{ bunchUpdatedMs }` и в `onSuccess` пишет созданное в кэш и `entities`
+      (хук и стор ведут себя одинаково).
+- [x] 76.5 Тесты: `store.test.ts` (раздел 23 — 3), `use-dashboard-view-queries.test.ts` (ожидания
+      `onSuccess`), новый `move-to-new-item.test.tsx` (2). Фронтенд: 494 suite / 3448 тестов
+      (unit 271/1789, entities 57/459, features 17/57, shared 125/1009, widgets 24/134).
+- [x] 76.6 Документация: `README.dev.md` → «Версии bunch дашборда и клиентский кэш»; `.clinerules/
+      test-policy.md` (счётчики); `PLAN.md` этап 76; `SESSIONS.md`; план сессии в
+      `.planning/archive/current-task-plan-sessions-76.md`.
+- [x] 76.7 `VERSION` → `2.75.0` в ДВУХ конфигах, `ASSEMBLY_DATE` → `2026-12-26`.
+- [x] 76.8 Верификация: `typecheck` 0, `lint` 0, `format:check` 0; frontend (все 5 конфигов) —
+      зелёные.
+
+---
+
 ## Правила ведения плана
 
 1. В конце каждой сессии: отметить выполненное `[x]`, обновить `.planning/prompt-for-next.md` (контекст, следующие шаги, коммит), дописать запись в `.planning/SESSIONS.md`, закрыть/завести пункты в `.planning/plan-todo.md`; при изменении кода — поднять `VERSION` в двух файлах синхронно.

@@ -532,6 +532,15 @@ View-элементы дашборда лежат в Firestore по bunch, а н
   fallback. Причина: раньше сервер сохранял клиентское `Date.now()`, оно совпадало с локальной
   меткой, «сервер новее кэша» не срабатывало, и неполный кэш считался свежим — элементы
   (графики) пропадали с дашборда до ручной чистки кэша (инцидент 26.12.2026, сессия 74).
+- **Созданные элементы сразу пишутся в стор и кэш.** `store.createGroupViewItems` и
+  `useCreateGroupViewItemsMutation.onSuccess` записывают созданные элементы в `entities` и в кэш
+  одной функцией `writeViewItemsToCache`
+  (`entities/dashboard-view/model/utils/write-view-items-to-cache`: `updateBunches` +
+  `getBunchesTimestamps`, метка — серверная). Раньше ответ `createGroupItems`
+  выбрасывался: новый Box существовал только в БД, а перенесённый в него элемент (`MoveToNewItem`)
+  получал `parentId` на несуществующего в `entities` родителя и пропадал с дашборда до
+  перезагрузки (сессия 76). Сервис `serviceCreateGroupViewItems` возвращает `Promise<boolean>` —
+  `MoveToNewItem` ждёт результат и прерывает перенос при ошибке.
 - **Удаление элемента не перезаписывает кэш целиком.** `removeViewItemsFromBunches`
   (`entities/dashboard-view/model/utils/remove-view-items-from-bunches`) убирает из кэша только
   удалённые элементы (по `bunchId` + `id`); опустевший bunch удаляется из кэша целиком и

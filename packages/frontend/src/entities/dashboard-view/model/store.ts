@@ -13,10 +13,9 @@ import cfg from 'app/config';
 import type { ViewItem, ViewItemId, PartialViewItem, ViewItemStyles, BunchesViewItem } from '../types';
 import { getViewitemsFromBunches } from './utils/get-viewitems-from-bunches';
 import { getBunchesWithoutChanges } from './utils/get-bunches-without-changes';
-import { getBunchesFromViewItems } from './utils/get-bunches-from-viewitems';
 import { getBunchesTimestamps } from './utils/get-bunches-timestamps';
 import { removeViewItemsFromBunches } from './utils/remove-view-items-from-bunches';
-import { updateBunches } from './utils/update-bunches';
+import { writeViewItemsToCache } from './utils/write-view-items-to-cache';
 import { updateChartsItem } from './utils/update-charts-item';
 import type {
   StateSchemaDashboardView,
@@ -29,7 +28,7 @@ import type {
   ChangeOneDatasetsItem,
   SetDashboardBunchesFromCache,
 } from './state-schema';
-import type { UpdateViewItems, DeleteViews } from 'shared/api/features/dashboard-view';
+import type { CreateGroupViewItems, UpdateViewItems, DeleteViews } from 'shared/api/features/dashboard-view';
 import { createGroupViewItems as createGroupViewItemsApi } from 'shared/api/features/dashboard-view';
 import type { Errors } from 'shared/lib/validators';
 import type { ReqGetBunches } from './services';
@@ -84,7 +83,8 @@ interface DashboardViewActions {
 
   // Асинхронные действия
   fetchBunches: (data: ReqGetBunches) => Promise<void>;
-  createGroupViewItems: (data: { parentId: string; companyId: string; viewItem: Partial<ViewItem> }) => Promise<void>;
+  /** true — элементы созданы и уже записаны в entities + кэш LS; false — ошибка (в errors) */
+  createGroupViewItems: (data: CreateGroupViewItems) => Promise<boolean>;
   saveUpdateViewItems: (data: UpdateViewItems) => Promise<void>;
   saveDeleteViewItem: (data: DeleteViews) => Promise<void>;
 }
@@ -340,18 +340,9 @@ export const useDashboardViewStore = create<DashboardViewStore>((set, get) => ({
     set({ loading: true, errors: {} });
 
     try {
-      let bunches = {} as BunchesViewItem;
-      let compId = '';
-
-      if (cfg.IS_DEV) {
-        compId = LS.getLastCompanyId() || '';
-        bunches = LS.getBunches(compId);
-      } else {
-        // В реальном API: const response = await apiBase.post(...)
-        // Для миграции пока заглушка
-        compId = companyId;
-        bunches = LS.getBunches(compId);
-      }
+      // В DEV компания берётся из LS (последняя открытая), в прод — из запроса
+      const compId = cfg.IS_DEV ? LS.getLastCompanyId() || '' : companyId;
+      const bunches: BunchesViewItem = LS.getBunches(compId);
 
       set((state) => {
         LS.setBunches(compId, {
@@ -386,16 +377,34 @@ export const useDashboardViewStore = create<DashboardViewStore>((set, get) => ({
     set({ loading: true, errors: {} });
 
     try {
-      const result = await createGroupViewItemsApi(data as any);
-      // Примечание: createGroupViewItemsApi — это createAsyncThunk,
-      // в реальном API вызов будет другим. Для миграции используем dispatch через getState
-      // TODO: переписать API на прямые функции
-      set({ loading: false });
+      const res = await createGroupViewItemsApi(data);
+      const { viewItems = [], companyId, bunchUpdatedMs } = data;
+      const versionMs = (res as { bunchUpdatedMs?: number })?.bunchUpdatedMs ?? bunchUpdatedMs ?? 0;
+
+      set((state) => {
+        // Созданные элементы сразу в кэш и в entities: иначе новый элемент (в т.ч. Box) появлялся
+        // на дашборде только после перезагрузки, а перенесённый в новый Box элемент оставался
+        // с parentId на несуществующего в entities родителя и пропадал с экрана.
+        writeViewItemsToCache(companyId, viewItems as ViewItem[], versionMs);
+
+        return {
+          entities: updateEntities(state.entities, viewItems),
+          activatedMovementId: '',
+          activatedCopied: undefined,
+          bright: false,
+          loading: false,
+          errors: {},
+        };
+      });
+
+      return true;
     } catch (e: any) {
       set({
         errors: getError(e?.response?.data || { general: 'Error in createGroupViewItems' }),
         loading: false,
       });
+
+      return false;
     }
   },
 
@@ -408,22 +417,13 @@ export const useDashboardViewStore = create<DashboardViewStore>((set, get) => ({
 
       // Восстанавливаем логику Redux extraReducer fulfilled
       const { viewItems, companyId, newStoredViewItem, bunchUpdatedMs } = data as UpdateViewItems;
-      // Метку версии bunch ставит сервер (приходит в ответе). Клиентская — только fallback:
-      // серверная всегда больше локального кэша после чужого сохранения, поэтому рассинхрон
-      // кэша будет замечен и bunch перезапросится.
+      // Метку версии bunch ставит сервер (приходит в ответе). Клиентская — только fallback.
       const serverBunchUpdatedMs = (res?.data as { bunchUpdatedMs?: number })?.bunchUpdatedMs;
       const versionMs = serverBunchUpdatedMs ?? bunchUpdatedMs ?? 0;
 
       set((state) => {
         // Сохраняем в LS
-        LS.setBunches(
-          companyId,
-          updateBunches(LS.getBunches(companyId), getBunchesFromViewItems(viewItems as ViewItem[])),
-        );
-        LS.setViewBunchesUpdated(companyId, {
-          ...LS.getViewBunchesUpdated(companyId),
-          ...getBunchesTimestamps((viewItems || []) as ViewItem[], versionMs),
-        });
+        writeViewItemsToCache(companyId, (viewItems || []) as ViewItem[], versionMs);
 
         return {
           entities: updateEntities(state.entities, viewItems),
@@ -456,7 +456,6 @@ export const useDashboardViewStore = create<DashboardViewStore>((set, get) => ({
     try {
       // Реальный API-вызов: POST /dashboard/view/delete
       const res = await api.post(API_PATHS.dashboard.view.delete, data);
-
       // Восстанавливаем логику Redux extraReducer fulfilled
       const { companyId, viewItems, bunchUpdatedMs } = data as DeleteViews;
       // Метку версии bunch ставит сервер (приходит в ответе), клиентская — fallback

@@ -7,6 +7,7 @@ import type { StateSchemaDashboardView } from './state-schema';
 import type { ViewItem } from '../types';
 import { LS } from 'shared/lib/local-storage';
 import { api } from 'shared/api';
+import { createGroupViewItems as createGroupViewItemsApi } from 'shared/api/features/dashboard-view';
 import { getChanges, isNotEmpty } from 'shared/helpers/objects';
 
 // Мокаем LS
@@ -56,21 +57,9 @@ jest.mock('shared/api', () => ({
 }));
 
 jest.mock('shared/api/features/dashboard-view', () => ({
-  createGroupViewItems: {
-    pending: { type: 'entities/dashboardView/createGroupViewItems/pending' },
-    fulfilled: { type: 'entities/dashboardView/createGroupViewItems/fulfilled' },
-    rejected: { type: 'entities/dashboardView/createGroupViewItems/rejected' },
-  },
-  updateViewItems: {
-    pending: { type: 'entities/dashboardView/updateViewItems/pending' },
-    fulfilled: { type: 'entities/dashboardView/updateViewItems/fulfilled' },
-    rejected: { type: 'entities/dashboardView/updateViewItems/rejected' },
-  },
-  deleteViewItem: {
-    pending: { type: 'entities/dashboardView/deleteViewItem/pending' },
-    fulfilled: { type: 'entities/dashboardView/deleteViewItem/fulfilled' },
-    rejected: { type: 'entities/dashboardView/deleteViewItem/rejected' },
-  },
+  createGroupViewItems: jest.fn(),
+  updateViewItems: jest.fn(),
+  deleteViewItem: jest.fn(),
 }));
 
 // Фабрика ViewItem
@@ -741,6 +730,78 @@ describe('dashboardView Zustand store', () => {
 
       expect(LS.setViewBunchesUpdated).toHaveBeenCalledWith('comp-1', { 'bunch-1': 777 });
       expect(useDashboardViewStore.getState().isUnsaved).toBe(false);
+    });
+  });
+
+  // ============================================================
+  // 23. createGroupViewItems — созданные элементы сразу в entities и кэше LS
+  // ============================================================
+  describe('createGroupViewItems', () => {
+    it('пишет созданные элементы в entities и кэш LS (иначе новый Box видно только после перезагрузки)', async () => {
+      (createGroupViewItemsApi as jest.Mock).mockResolvedValue({ bunchUpdatedMs: 777 });
+      (LS.getBunches as jest.Mock).mockReturnValue({});
+      (LS.getViewBunchesUpdated as jest.Mock).mockReturnValue({ 'bunch-other': 1 });
+
+      const newBox = createMockViewItem({
+        id: 'box-new',
+        bunchId: 'bunch-new',
+        parentId: 'parent-1',
+        order: 5000,
+        type: 'box',
+      });
+
+      const created = await useDashboardViewStore.getState().createGroupViewItems({
+        companyId: 'comp-1',
+        viewItems: [newBox],
+        bunchAction: 'update',
+        bunchUpdatedMs: 123,
+      });
+
+      expect(created).toBe(true);
+
+      const state = useDashboardViewStore.getState();
+      expect(state.entities['box-new']).toEqual(newBox);
+      expect(state.loading).toBe(false);
+      expect(state.activatedMovementId).toBe('');
+      expect(state.errors).toEqual({});
+      expect(LS.setBunches).toHaveBeenCalledWith('comp-1', {
+        'bunch-new': expect.objectContaining({ 'box-new': expect.objectContaining({ id: 'box-new' }) }),
+      });
+      // Метка версии bunch — серверная (из ответа), а не клиентская 123; чужие метки сохраняются
+      expect(LS.setViewBunchesUpdated).toHaveBeenCalledWith('comp-1', { 'bunch-other': 1, 'bunch-new': 777 });
+    });
+
+    it('без метки в ответе сервера пишет клиентскую (fallback)', async () => {
+      (createGroupViewItemsApi as jest.Mock).mockResolvedValue({});
+      (LS.getBunches as jest.Mock).mockReturnValue({});
+      (LS.getViewBunchesUpdated as jest.Mock).mockReturnValue({});
+
+      await useDashboardViewStore.getState().createGroupViewItems({
+        companyId: 'comp-1',
+        viewItems: [createMockViewItem({ id: 'box-new', bunchId: 'bunch-new' })],
+        bunchAction: 'create',
+        bunchUpdatedMs: 123,
+      });
+
+      expect(LS.setViewBunchesUpdated).toHaveBeenCalledWith('comp-1', { 'bunch-new': 123 });
+    });
+
+    it('при ошибке возвращает false, кладёт ошибку в errors и не трогает entities и кэш', async () => {
+      (createGroupViewItemsApi as jest.Mock).mockRejectedValue({ response: { data: { general: 'boom' } } });
+
+      const created = await useDashboardViewStore.getState().createGroupViewItems({
+        companyId: 'comp-1',
+        viewItems: [createMockViewItem({ id: 'box-new', bunchId: 'bunch-new' })],
+        bunchAction: 'update',
+        bunchUpdatedMs: 123,
+      });
+
+      expect(created).toBe(false);
+      expect(useDashboardViewStore.getState().entities['box-new']).toBeUndefined();
+      expect(useDashboardViewStore.getState().errors).toEqual({ general: 'boom' });
+      expect(useDashboardViewStore.getState().loading).toBe(false);
+      expect(LS.setBunches).not.toHaveBeenCalled();
+      expect(LS.setViewBunchesUpdated).not.toHaveBeenCalled();
     });
   });
 });

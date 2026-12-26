@@ -18,9 +18,9 @@ export const useDashboardViewServices = (config: Config = {}) => {
     () => ({
       // Сервисные методы (features) — все через Zustand store, не через Redux dispatch
       serviceGetBunches: (data: ReqGetBunches) => useDashboardViewStore.getState().fetchBunches(data),
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // true — элементы созданы и уже в entities + кэше LS; false — ошибка (в errors стора)
       serviceCreateGroupViewItems: (data: CreateGroupViewItems) =>
-        useDashboardViewStore.getState().createGroupViewItems(data as any),
+        useDashboardViewStore.getState().createGroupViewItems(data),
       serviceUpdateViewItems: (data: UpdateViewItems) => useDashboardViewStore.getState().saveUpdateViewItems(data),
       serviceDeleteViews: (data: DeleteViews) => useDashboardViewStore.getState().saveDeleteViewItem(data),
 

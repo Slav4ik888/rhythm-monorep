@@ -8,8 +8,6 @@ import { AddBtn } from 'shared/ui/configurators-components';
 import { findAvailableBunchId } from 'shared/lib/structures/bunch';
 import { useDashboardViewServices } from 'features/dashboard-view';
 
-
-
 /**
  * Создать новый Box и переместить в него этот элемент
  */
@@ -18,53 +16,54 @@ export const MoveToNewItem: FC = memo(() => {
   const { userId } = useUser();
   const { paramsCompanyId } = useCompany();
 
-
-  const handleClick = useCallback(() => {
-    if (! selectedItem?.id) return;
+  const handleClick = useCallback(async () => {
+    if (!selectedItem?.id) return;
 
     // New Box is creating
     const availableBunchId = findAvailableBunchId(viewItems, MAX_COUNT_BUNCH_VIEWITEMS);
 
-    const newBoxItem = createViewItem(userId,
-      {
-        sheetId  : selectedItem.sheetId,
-        bunchId  : availableBunchId,
-        parentId : selectedItem.parentId,
-        order    : selectedItem.order,
-        type     : 'box',
-      }
-    );
+    const newBoxItem = createViewItem(userId, {
+      sheetId: selectedItem.sheetId,
+      bunchId: availableBunchId,
+      parentId: selectedItem.parentId,
+      order: selectedItem.order,
+      type: 'box',
+    });
 
     const bunchUpdatedMs = Date.now();
-    serviceCreateGroupViewItems({
-      companyId      : paramsCompanyId,
-      viewItems      : [newBoxItem],
-      bunchAction    : availableBunchId ? 'update' : 'create',
+    // Ждём ответ сервера: Box должен существовать и в entities, и в БД до того, как у элемента
+    // появится parentId на него. Если создание не удалось (ошибка уже в errors стора) — элемент
+    // не трогаем, иначе он остался бы с parentId на несуществующий Box и пропал бы с экрана.
+    const created = await serviceCreateGroupViewItems({
+      companyId: paramsCompanyId,
+      viewItems: [newBoxItem],
+      bunchAction: availableBunchId ? 'update' : 'create',
       bunchUpdatedMs,
     });
 
+    if (!created) return;
+
     // SelectedItem is moving to new Box
     const updatedItem = {
-      id       : selectedItem.id,
-      bunchId  : selectedItem.bunchId,
-      parentId : newBoxItem.id,
-      order    : ORDER_STEP
+      id: selectedItem.id,
+      bunchId: selectedItem.bunchId,
+      parentId: newBoxItem.id,
+      order: ORDER_STEP,
     };
     serviceUpdateViewItems({
-      companyId         : paramsCompanyId,
-      viewItems         : [updatedItem],
-      newStoredViewItem : updateObject(selectedItem, updatedItem),
+      companyId: paramsCompanyId,
+      viewItems: [updatedItem],
+      newStoredViewItem: updateObject(selectedItem, updatedItem),
       bunchUpdatedMs,
     });
   }, [userId, paramsCompanyId, selectedItem, viewItems, serviceCreateGroupViewItems, serviceUpdateViewItems]);
 
-
   return (
     <AddBtn
-      type      = 'box'
-      toolTitle = 'Создать новый Box и переместить в него этот элемент'
-      startIcon = {MoveIcon}
-      onClick   = {handleClick}
+      type='box'
+      toolTitle='Создать новый Box и переместить в него этот элемент'
+      startIcon={MoveIcon}
+      onClick={handleClick}
     />
-  )
+  );
 });

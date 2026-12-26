@@ -137,16 +137,25 @@ describe('use-dashboard-view-queries', () => {
   });
 
   describe('useCreateGroupViewItemsMutation', () => {
-    it('создаёт группу view-элементов через POST', async () => {
-      const payload = { companyId: 'c1', viewItems: [{ id: 'v1' }] };
-      (api.post as jest.Mock).mockResolvedValue({ data: {} });
+    it('создаёт группу view-элементов через POST и сразу пишет их в entities и кэш LS', async () => {
+      const payload = { companyId: 'c1', viewItems: [{ id: 'v1' }], bunchUpdatedMs: 1 };
+      (api.post as jest.Mock).mockResolvedValue({ data: { bunchUpdatedMs: 777 } });
 
       const { result } = renderHook(() => useCreateGroupViewItemsMutation(), { wrapper: createWrapper() });
 
       await result.current.mutateAsync(payload as any);
 
       expect(api.post).toHaveBeenCalledWith('/dashboard/view/createGroupItems', payload);
-      expect(viewStore.setState).toHaveBeenCalledWith({ loading: false });
+      // Метка версии bunch — серверная (из ответа), а не клиентская 1
+      expect(getBunchesTimestampsMock).toHaveBeenCalledWith([{ id: 'v1' }], 777);
+      expect(LS.setBunches).toHaveBeenCalled();
+      expect(LS.setViewBunchesUpdated).toHaveBeenCalledWith('c1', expect.any(Object));
+      expect(viewStore.setState).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entities: expect.objectContaining({ v1: { id: 'v1' } }),
+          loading: false,
+        }),
+      );
     });
 
     it('при ошибке записывает errors в стор', async () => {
