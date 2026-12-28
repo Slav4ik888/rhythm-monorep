@@ -5,7 +5,7 @@ import { MDButton } from 'shared/ui/mui-design-components';
 import { f } from 'shared/styles';
 import Box from '@mui/material/Box';
 import { ErrorBox } from 'shared/ui/containers';
-import { isEmpty, isNotEmpty } from 'shared/helpers/objects';
+import { isNotEmpty } from 'shared/helpers/objects';
 import { CompanyDashboardMember, AccessLevel, useCompany } from 'entities/company';
 import { updateArrWithItemByField } from 'shared/helpers/arrays';
 import { isNotEmail } from 'shared/lib/validators';
@@ -25,20 +25,18 @@ type ActionsProps = Omit<Props, 'ref'>;
 // @ts-ignore
 export const Actions: FC<Props> = forwardRef<null, ActionsProps>(
   ({ selectedEmail, selectedAccessLevel, existingEmail, setSelectedEmail }, ref) => {
-    const { loading, errors, paramsCompany, paramsChangedCompany, setErrors, serviceUpdateCompany } = useCompany();
+    const { loading, errors, paramsCompany, setErrors, serviceUpdateCompany } = useCompany();
 
-    const disabled = useMemo(
-      () =>
-        isEmpty(paramsChangedCompany) && // Чтобы засечь когда удалили email
-        (loading || isNotEmpty(errors) || isNotEmail(selectedEmail) || !selectedEmail),
-      [loading, errors, paramsChangedCompany, selectedEmail],
-    );
+    const isEmailValid = Boolean(selectedEmail) && !isNotEmail(selectedEmail);
+    // Ошибку сервера показываем, даже если вводить уже нечего: иначе «Доступ запрещён»
+    // и кнопка повтора исчезали (раньше блок целиком скрывался при непустых errors)
+    const hasServerError = isNotEmpty(errors);
+
+    const disabled = useMemo(() => loading || !isEmailValid, [loading, isEmailValid]);
 
     const handleSubmit = useCallback(() => {
       if (disabled) return __devLog('features/company/add-user/actions', 'disabled!!!!'); // По идее этой ситуации не должно быть
       if (isNotEmail(selectedEmail)) return setErrors({ email: 'Некорректный email' });
-
-      // TODO: checkAccess к данной операции
 
       // Если пользователь уже есть в системе, то сохраняем его имеющиеся права
       const access = {
@@ -52,7 +50,9 @@ export const Actions: FC<Props> = forwardRef<null, ActionsProps>(
 
       const dashboardMembers = updateArrWithItemByField(paramsCompany.dashboardMembers, 'e', access);
 
-      serviceUpdateCompany({ id: paramsCompany.id, dashboardMembers });
+      // Ошибку показывает ErrorBox (errors.general из стора); reject гасим —
+      // иначе в консоли unhandled promise rejection
+      serviceUpdateCompany({ id: paramsCompany.id, dashboardMembers }).catch(() => undefined);
       // @ts-ignore
       const inputRef = ref as unknown as MutableRefObject<HTMLInputElement> | null;
       if (inputRef?.current) {
@@ -71,7 +71,7 @@ export const Actions: FC<Props> = forwardRef<null, ActionsProps>(
       setSelectedEmail,
     ]);
 
-    if (disabled) return null;
+    if (!isEmailValid && !hasServerError) return null;
 
     return (
       <Box sx={{ ...f('c'), width: '100%', my: 2 }}>
@@ -79,7 +79,7 @@ export const Actions: FC<Props> = forwardRef<null, ActionsProps>(
         <MDButton
           loading={loading}
           disabled={disabled}
-          color={loading || isNotEmpty(errors) ? 'text' : 'primary'}
+          color={loading || hasServerError ? 'text' : 'primary'}
           variant='outlined'
           children='Сохранить'
           onClick={handleSubmit}

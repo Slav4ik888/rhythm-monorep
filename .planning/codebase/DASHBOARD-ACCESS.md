@@ -138,6 +138,28 @@ checkDashboardAccess(company, userEmail, scheme, requiredAccess, dashboardPageId
   владельца (`mockAuth` с `company.owner === user.email`, как в `e2e/admin/dashboard.spec.ts`).
   Дефолтный `createE2eUser()` (`Employee`) с пустым `dashboardMembers` даёт `isDashboardAccessView: false`.
 
+## Диалог «Доступ» (`dashboardMembers` / `dashboardPublicAccess`)
+
+Панель «Настройка доступа» — часть редактирования дашборда (как в Google Docs), поэтому
+`POST /api/company/update` различает два вида правок (`models/company/handlers/update`):
+
+| Что в запросе                                     | Кто может                                                     | Проверка                |
+| ------------------------------------------------- | ------------------------------------------------------------- | ----------------------- |
+| только `id` + `dashboardMembers` / `dashboardPublicAccess` | владелец и участник с `a.f = 'e'` в `dashboardMembers` | `assertCanEditDashboard` |
+| любые другие поля компании (`companyName`, `logoUrl`, `sheets`, …) | `Owner`, `Super admin`, `Developer`                   | `assertCanEditCompany`  |
+
+- Признак «правка только доступа» — `isDashboardAccessOnlyUpdate` в
+  `models/company/utils/filter-company-data` (рядом `COMPANY_DASHBOARD_ACCESS_FIELDS`).
+  **Фильтр полей (`filterCompanyData`) применяется ДО выбора проверки** — иначе клиент мог бы
+  подмешать `ownerId`/`role` в «безобидный» запрос и обойти `assertCanEditCompany`.
+- Смешанный запрос (доступ + профиль) трактуется строго: нужен `assertCanEditCompany`.
+- Фронт зеркалит правило только для показа диалога (`useAccess().isDashboardAccessEdit`),
+  источник истины — бэкенд (403).
+- Отказы бэкенда приходят как `{ general: '…' }` и разбираются
+  `shared/lib/errors/get-response-errors`: `PublicAccess` и `DeleteMemberIconContainer` показывают
+  текст через `useUI().setWarningMessage`, `Actions` — в `ErrorBox` (блок с кнопкой «Сохранить»
+  при ошибке не исчезает, чтобы можно было повторить).
+
 ## Права на шаблоны (примеры дашбордов)
 
 Шаблоны (`templates`) — **глобальные** записи, к компании не привязаны, поэтому правила отличаются

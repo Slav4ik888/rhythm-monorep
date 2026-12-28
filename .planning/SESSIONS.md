@@ -433,3 +433,33 @@
   у владельца испорченный кэш вылечится сам после обновления фронта (или сразу по ♻ + F5).
 
 
+
+## Сессия 78 · 28.12.2026 · Приглашённый редактор дашборда может менять «Настройку доступа»
+
+- Задача владельца: приглашённый редактор дашборда (`korzan.va@mail.ru`) открывает диалог
+  «Доступ», но не может добавить/удалить участника и переключить «Публичный доступ к просмотру»
+  на `/jOiXJDIY0nJeiIuBMtI4` — 403, ошибка нигде не видна.
+- Причина: `POST /api/company/update` всегда требовал `assertCanEditCompany` (владелец или
+  привилегированная роль), хотя диалог показывался по праву редактирования дашборда; фронт читал
+  из тела ошибки только `errors` (AJV) и терял `general` от NestJS; `Actions` при непустых
+  ошибках не рендерился (кнопка «Сохранить» исчезала), вызовы без `catch` давали unhandled rejection.
+- Сделано: бэкенд различает правки — только `id` + `dashboardMembers` / `dashboardPublicAccess`
+  (`isDashboardAccessOnlyUpdate` в `models/company/utils/filter-company-data`) →
+  `assertCanEditDashboard`, остальное → `assertCanEditCompany`; фильтр полей применяется ДО выбора
+  проверки (mass-assignment закрыт). Фронт: `shared/lib/errors/get-response-errors` понимает
+  `{ errors }` и `{ general }`, подключён в `shared/api/features/company` и
+  `shared/api/hooks/use-company-queries`; `PublicAccess` и `DeleteMemberIconContainer` показывают
+  текст отказа через `useUI().setWarningMessage` и блокируются на время запроса; `Actions` при
+  ошибке остаётся на экране и ловит reject.
+- Тесты: новый `models/company/handlers/update/tests/update.test.ts` (11) + 6 кейсов
+  `isDashboardAccessOnlyUpdate`; фронт — `public-access.test.tsx` (4), `actions.test.tsx` (4),
+  `delete-member-icon-container.test.tsx` (+2), `get-response-errors.test.ts` (8).
+  Итог: бэкенд 182 suite / 1196 тестов, фронтенд 500 suites / 3488 тестов
+  (unit 275/1814, entities 58/466, features 17/57, shared 126/1017, widgets 24/134).
+- Документация: `README.dev.md` → «Права на `POST /api/company/update`»;
+  `.planning/codebase/DASHBOARD-ACCESS.md` → «Диалог „Доступ“»; `.clinerules/test-policy.md`
+  (счётчики); `PLAN.md` этап 78; план сессии в `.planning/archive/current-task-plan-sessions-78.md`.
+- Коммит: `fix: приглашённый редактор дашборда снова может менять доступ — company/update различает права, ошибки 403 видны в UI`
+- Осталось / заметки: выкат в прод (`./deploy.sh`, ожидаемая версия `2.77.0`); проверить руками
+  на `/jOiXJDIY0nJeiIuBMtI4` под `korzan.va@mail.ru`. Прод на `2.76.0` (сессия 77 уже выкачена?
+  проверить при деплое).

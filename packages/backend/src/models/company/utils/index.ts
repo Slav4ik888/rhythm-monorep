@@ -1,3 +1,8 @@
 export { isSheetNotEmpty } from './is-sheet-not-empty';
-export { filterCompanyData, COMPANY_UPDATE_ALLOWED_FIELDS } from './filter-company-data';
+export {
+  filterCompanyData,
+  isDashboardAccessOnlyUpdate,
+  COMPANY_UPDATE_ALLOWED_FIELDS,
+  COMPANY_DASHBOARD_ACCESS_FIELDS,
+} from './filter-company-data';
 export { toParamsCompany, PARAMS_COMPANY_FIELDS } from './to-params-company';

@@ -8,6 +8,7 @@ import { useUIStore } from 'entities/ui';
 import type { ParamsCompany, PartialCompany } from 'entities/company';
 import { queryKeys } from '../query-keys';
 import { api, API_PATHS } from 'shared/api';
+import { getResponseErrors } from 'shared/lib/errors';
 
 /** Аргументы для запроса параметров компании */
 interface GetParamsCompanyArgs {
@@ -68,7 +69,7 @@ export const useUpdateCompanyMutation = () => {
       }
     },
     onError: (err: any) => {
-      const errors = err?.response?.data?.errors || { default: err.message };
+      const errors = getResponseErrors(err);
       useUIStore.getState().setErrorStatus(err?.response?.status || 0);
       store.getState().failUpdateCompany(errors);
     },
@@ -91,7 +92,7 @@ export const useDeleteSheetMutation = () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.company.params(companyId, '') });
     },
     onError: (err: any) => {
-      const errors = err?.response?.data?.errors || { default: err.message };
+      const errors = getResponseErrors(err);
       useUIStore.getState().setErrorStatus(err?.response?.status || 0);
       store.getState().failDeleteSheet(errors);
     },

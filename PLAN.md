@@ -738,6 +738,43 @@ Zustand-стор (`...state`). `state` включает action-функции с
 
 ---
 
+### Этап 78 — Приглашённый редактор дашборда может менять «Настройку доступа»
+
+**Задача владельца:** приглашённый редактор дашборда (`korzan.va@mail.ru`) открывает диалог
+«Доступ», но не может добавить/удалить участника и переключить «Публичный доступ к просмотру» на
+`/jOiXJDIY0nJeiIuBMtI4` — 403, причём ошибка нигде не показывалась.
+
+**Причина:** `POST /api/company/update` всегда требовал `assertCanEditCompany` (владелец или
+привилегированная роль), хотя UI диалог показывал по праву редактирования дашборда; плюс
+`updateCompany` читал из тела ошибки только `errors` (формат AJV) и терял `general` от NestJS,
+а `Actions` при непустых ошибках вообще не рендерился — кнопка «Сохранить» исчезала.
+
+- [x] 78.1 Бэкенд: `COMPANY_DASHBOARD_ACCESS_FIELDS` + `isDashboardAccessOnlyUpdate` в
+      `models/company/utils/filter-company-data` (реэкспорт из `utils`); `handlers/update` фильтрует
+      поля, затем выбирает проверку: только доступ (`id` + `dashboardMembers` /
+      `dashboardPublicAccess`) → `assertCanEditDashboard`, иначе `assertCanEditCompany`.
+- [x] 78.2 Тесты бэкенда: новый `handlers/update/tests/update.test.ts` (11 — владелец, редактор,
+      viewer, посторонний, смешанный запрос, mass-assignment, запрос без `id`) + 6 кейсов
+      `isDashboardAccessOnlyUpdate` в `utils/tests/filter-company-data.test.ts`.
+- [x] 78.3 Фронтенд: `shared/lib/errors/get-response-errors` (`getResponseErrors`,
+      `getResponseErrorMessage` — понимают `errors` и `general`), подключён в
+      `shared/api/features/company` и `shared/api/hooks/use-company-queries`; `Actions` не исчезает
+      при ошибке и ловит reject; `PublicAccess` и `DeleteMemberIconContainer` показывают текст
+      отказа через `useUI().setWarningMessage` и блокируются на время запроса.
+- [x] 78.4 Тесты фронтенда: `public-access.test.tsx` (4), `actions.test.tsx` (4),
+      `delete-member-icon-container.test.tsx` (+2 — 403 и disabled), `get-response-errors.test.ts` (8).
+      Итог: бэкенд 182/1196, фронтенд 500/3488 (unit 275/1814, entities 58/466, features 17/57,
+      shared 126/1017, widgets 24/134).
+- [x] 78.5 Документация: `README.dev.md` → «Права на `POST /api/company/update`: доступ к дашборду
+      ≠ профиль компании»; `.planning/codebase/DASHBOARD-ACCESS.md` → «Диалог „Доступ“»;
+      `.clinerules/test-policy.md` (счётчики); `PLAN.md` этап 78; `SESSIONS.md`; план сессии в
+      `.planning/archive/current-task-plan-sessions-78.md`.
+- [x] 78.6 `VERSION` → `2.77.0` в ДВУХ конфигах, `ASSEMBLY_DATE` → `2026-12-28`.
+- [x] 78.7 Верификация: `typecheck` 0, `lint` 0, `format:check` 0; бэкенд полностью зелёный,
+      фронтенд (все 5 конфигов) — зелёный.
+
+---
+
 ### Этап 77 — Пропажа карточек из-за неполного локального кэша больше не повторяется
 
 **Задача владельца:** сделать так, чтобы пропажа элемента с дашборда из-за рассинхрона

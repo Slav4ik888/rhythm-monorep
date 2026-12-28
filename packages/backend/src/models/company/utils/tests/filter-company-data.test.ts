@@ -1,6 +1,6 @@
 // packages/backend/src/models/company/utils/tests/filter-company-data.test.ts
 
-import { filterCompanyData } from '../filter-company-data';
+import { filterCompanyData, isDashboardAccessOnlyUpdate } from '../filter-company-data';
 
 describe('filterCompanyData', () => {
   it('оставляет только разрешённые поля и убирает ownerId/owner/status', () => {
@@ -25,5 +25,48 @@ describe('filterCompanyData', () => {
     const data = { id: 'c1', ownerId: 'x' };
     filterCompanyData(data as never);
     expect(data).toEqual({ id: 'c1', ownerId: 'x' });
+  });
+});
+
+describe('isDashboardAccessOnlyUpdate', () => {
+  it('только id и состав участников — да', () => {
+    expect(
+      isDashboardAccessOnlyUpdate({
+        id: 'c1',
+        dashboardMembers: [{ e: 'e@mail.ru', a: { f: 'e' } }],
+      } as never),
+    ).toBe(true);
+  });
+
+  it('только id и публичный доступ — да', () => {
+    expect(isDashboardAccessOnlyUpdate({ id: 'c1', dashboardPublicAccess: { main: true } } as never)).toBe(true);
+  });
+
+  it('id + поля доступа вместе — да', () => {
+    expect(
+      isDashboardAccessOnlyUpdate({
+        id: 'c1',
+        dashboardMembers: [],
+        dashboardPublicAccess: { main: false },
+      } as never),
+    ).toBe(true);
+  });
+
+  it('есть поле профиля компании — нет', () => {
+    expect(isDashboardAccessOnlyUpdate({ id: 'c1', companyName: 'Новое имя' } as never)).toBe(false);
+  });
+
+  it('профиль вместе с доступом — нет (нужны права владельца)', () => {
+    expect(
+      isDashboardAccessOnlyUpdate({
+        id: 'c1',
+        logoUrl: 'https://logo',
+        dashboardMembers: [],
+      } as never),
+    ).toBe(false);
+  });
+
+  it('только id — да (менять нечего)', () => {
+    expect(isDashboardAccessOnlyUpdate({ id: 'c1' } as never)).toBe(true);
   });
 });

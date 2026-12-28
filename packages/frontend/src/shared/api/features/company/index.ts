@@ -4,6 +4,7 @@ import { api } from '../../api';
 import { API_PATHS } from '../../api-paths';
 import { useCompanyStore, ParamsCompany, PartialCompany } from 'entities/company';
 import { useUIStore } from 'entities/ui';
+import { getResponseErrors } from 'shared/lib/errors';
 
 export interface ReqGetCompany {
   companyId: string;
@@ -26,7 +27,7 @@ export const getParamsCompany = async ({ companyId, dashboardSheetId }: ReqGetCo
     useUIStore.getState().setPageLoading({ 'get-params-company': { text: '', name: 'getParamsCompany' } });
     return data;
   } catch (err: any) {
-    const errors = err?.response?.data?.errors || { default: err.message };
+    const errors = getResponseErrors(err);
     useUIStore.getState().setErrorStatus(err?.response?.status || 0);
     store.failGetParamsCompany(errors);
     throw err;
@@ -44,7 +45,7 @@ export const updateCompany = async (company: PartialCompany): Promise<void> => {
     store.finishUpdateCompany(data as Partial<ParamsCompany>);
     await getParamsCompany({ companyId: company.id!, dashboardSheetId: '' });
   } catch (err: any) {
-    const errors = err?.response?.data?.errors || { default: err.message };
+    const errors = getResponseErrors(err);
     useUIStore.getState().setErrorStatus(err?.response?.status || 0);
     store.failUpdateCompany(errors);
     throw err;
@@ -58,7 +59,7 @@ export const deleteSheet = async ({ companyId, sheetId }: DeleteSheet): Promise<
     await api.post(API_PATHS.company.deleteSheet, { companyId, sheetId });
     store.finishDeleteSheet(sheetId);
   } catch (err: any) {
-    const errors = err?.response?.data?.errors || { default: err.message };
+    const errors = getResponseErrors(err);
     useUIStore.getState().setErrorStatus(err?.response?.status || 0);
     store.failDeleteSheet(errors);
     throw err;

@@ -514,6 +514,25 @@ partners/{partnerId}
 зафиксировано контрактным тестом `packages/frontend/src/shared/api/features/company/company.test.ts`
 (читает `body.companyData` из исходника NestJS-контроллера).
 
+### Права на `POST /api/company/update`: доступ к дашборду ≠ профиль компании
+
+`updateCompanyModel` (`models/company/handlers/update`) смотрит на **состав полей** после
+`filterCompanyData`:
+
+- только `id` + `dashboardMembers` / `dashboardPublicAccess` (`isDashboardAccessOnlyUpdate`
+  в `models/company/utils/filter-company-data`) → `assertCanEditDashboard`: панель «Настройка
+  доступа» — часть редактирования дашборда, её может менять и приглашённый участник с `a.f = 'e'`;
+- любые другие поля (`companyName`, `logoUrl`, `sheets`, …) или смешанный запрос →
+  `assertCanEditCompany` (владелец / привилегированная роль).
+
+Фильтр полей применяется **до** выбора проверки — иначе через «запрос только про доступ» можно было
+бы протащить `ownerId`/`role`. Таблица прав и фронтовое зеркало —
+`.planning/codebase/DASHBOARD-ACCESS.md` → «Диалог „Доступ“».
+
+Ошибки бэкенда приходят как `{ general: '…' }` (не `{ errors }`): разбор — единый
+`shared/lib/errors/get-response-errors` (`getResponseErrors` / `getResponseErrorMessage`). Если
+добавляешь новый вызов API — используй его, иначе текст отказа не дойдёт до пользователя.
+
 ### Версии bunch дашборда и клиентский кэш (`viewBunchesUpdated`)
 
 View-элементы дашборда лежат в Firestore по bunch, а на клиенте — в IndexedDB

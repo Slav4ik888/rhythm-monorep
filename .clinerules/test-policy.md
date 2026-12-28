@@ -139,7 +139,7 @@ npx playwright test --project=admin        # Только админ
 - **`FirebaseAuthGuard`:** НЕ импортируй реальный guard — он тянет `models` → `libs/redis`, оставляет открытый handle и вешает завершение jest. Мокай модуль пустым классом-токеном + задавай поведение через `overrideGuard(FirebaseAuthGuard).useValue({ canActivate })`.
 - **`ThrottlerGuard`** (`@nestjs/throttler`, глобально `ThrottlerModule.forRoot` в `app.module` + `@UseGuards(ThrottlerGuard)` на `AuthController` и публичных эндпоинтах `paramsCompany/get`, `dashboard/bunch/get`, `templates/getBunchesUpdated`, `templates/getTemplates`, `getPolicy`, `getData`, `partner/increaseFollower`): в бизнес-тестах отключай через `overrideGuard(ThrottlerGuard).useValue({ canActivate: () => true })`; тесты 429 — отдельный `describe` с `ThrottlerModule.forRoot([{ ttl, limit: 2 }])` без override и последовательными `app.inject` (см. `postSequentially` в `auth.controller.spec.ts`).
 
-**Итого (бэкенд):** 181 suites, 1179 тестов (unit 645 + shared 384 + validators 150), включая integration-тесты всех 10 контроллеров, unit-тесты guards/interceptors/decorators, unit-тесты libs/views/config и unit-тесты access-модуля (`models/company/access`).
+**Итого (бэкенд):** 182 suites, 1196 тестов (unit 662 + shared 384 + validators 150), включая integration-тесты всех 10 контроллеров, unit-тесты guards/interceptors/decorators, unit-тесты libs/views/config и unit-тесты access-модуля (`models/company/access`).
 
 ## Приоритет блоков для покрытия тестами (Фронтенд)
 
@@ -163,11 +163,11 @@ npx playwright test --project=admin        # Только админ
 | customer | `e2e/customer/profile.spec.ts` | 2     |
 | admin    | `e2e/admin/dashboard.spec.ts`  | 3     |
 
-**Итого (весь проект):** 181 suites (backend) + 496 suite (frontend) + 6 suites (e2e) = **683 suites**;
-1179 тестов (backend) + 3462 теста (frontend) + 23 теста (e2e) = **4664 теста**.
+**Итого (весь проект):** 182 suites (backend) + 500 suite (frontend) + 6 suites (e2e) = **688 suites**;
+1196 тестов (backend) + 3488 тестов (frontend) + 23 теста (e2e) = **4707 тестов**.
 
-Разбивка фронтенда (сессия 77): `test:unit` 272/1796 (включая smoke-тесты виджетов `*.test.tsx`),
-`entities` 58/466, `features` 17/57, `shared` 125/1009, `widgets` 24/134.
+Разбивка фронтенда (сессия 78): `test:unit` 275/1814 (включая smoke-тесты виджетов `*.test.tsx`),
+`entities` 58/466, `features` 17/57, `shared` 126/1017, `widgets` 24/134.
 
 **Покрытие фронтенда:** unit/integration — есть; E2E (Playwright) — smoke-тесты (guest/customer/admin) +
 сценарии входа/регистрации (моки `/api/*`), реферальной программы (`?ref=`), PWA (манифест + SW). **Lint:** 0 ошибок.

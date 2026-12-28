@@ -1,10 +1,10 @@
 import { creatorFixDate } from '../../../base';
 import type { User } from '../../../user/types';
-import { assertCanEditCompany } from '../../access';
+import { assertCanEditCompany, assertCanEditDashboard } from '../../access';
 import { serviceGetCompany, serviceUpdateCompany } from '../../services';
 import { PartialCompany } from '../../types';
 import { validateCompanyData } from '../../validators';
-import { filterCompanyData } from '../../utils';
+import { filterCompanyData, isDashboardAccessOnlyUpdate } from '../../utils';
 
 /** Аргументы для обновления компании */
 export interface UpdateCompanyArgs {
@@ -14,8 +14,15 @@ export interface UpdateCompanyArgs {
 
 /**
  * Обновляет данные компании.
- * Проверяет права (владелец или привилегированная роль) и отсекает поля,
- * которые нельзя менять через update (ownerId, owner, status, createdAt, lastChange).
+ *
+ * Права:
+ * - поля «Настройки доступа» к дашборду (`dashboardMembers`, `dashboardPublicAccess`)
+ *   может менять и участник с правом редактирования дашборда (`a.f = 'e'`) — панель
+ *   «Настройка доступа» часть редактирования дашборда;
+ * - всё остальное (профиль компании: `companyName`, `logoUrl`, `sheets`, `customSettings`…)
+ *   — только владелец или привилегированная роль.
+ *
+ * Запрещённые поля (ownerId, owner, status, createdAt, lastChange) отсекаются до проверки прав.
  *
  * @returns обновлённые данные компании
  */
@@ -30,12 +37,14 @@ export const updateCompanyModel = async (args: UpdateCompanyArgs): Promise<Parti
     });
   }
 
-  // Проверка прав: редактировать профиль компании может только владелец или привилегированная роль
-  const company = await serviceGetCompany(companyId);
-  assertCanEditCompany(user, company);
-
   // Защита от mass assignment: убираем запрещённые поля
   const filtered = filterCompanyData(companyData);
+
+  // Проверка прав: состав полей определяет, какие права нужны
+  const company = await serviceGetCompany(companyId);
+  if (isDashboardAccessOnlyUpdate(filtered)) assertCanEditDashboard(user, company);
+  else assertCanEditCompany(user, company);
+
   // lastChange всегда проставляет сервер
   filtered.lastChange = creatorFixDate(user.id);
 
